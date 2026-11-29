@@ -15,42 +15,43 @@ token_id = "a"
 token_value = "b"
 
 [server]
-http_bind = "127.0.0.1:PORT"
+http_bind = "127.0.0.1:0"
 http_token = "test-secret-123"
 "#;
 
-/// A fixed, likely-free port for the test (port-0 bind announcements do not
-/// reach a piped stderr until full-buffer flush on Windows — a fixed port
-/// sidesteps the discovery problem entirely).
-const TEST_PORT: u16 = 48765;
-
+/// Port-0 bind: the bridge writes the actually-bound port to a port file
+/// (atomic replace) — stderr is buffered under pipes, so a supervisor must
+/// not read the bind announcement from there.
 fn spawn_http_bridge() -> Result<(u16, std::process::Child)> {
     let dir = tempfile::tempdir()?;
     let config_path = dir.path().join("pve-mcp.toml");
-    std::fs::write(
-        &config_path,
-        TEST_CONFIG.replace("PORT", &TEST_PORT.to_string()),
-    )?;
+    let port_file = dir.path().join("http.port");
+    std::fs::write(&config_path, TEST_CONFIG)?;
     let exe = env!("CARGO_BIN_EXE_pve-mcp");
     let mut child = std::process::Command::new(exe)
         .arg("--config")
         .arg(&config_path)
+        .arg("--port-file")
+        .arg(&port_file)
         .arg("http")
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::null())
         .spawn()
         .context("spawning http bridge")?;
-    // Readiness = the listener accepts a TCP connection.
     let deadline = std::time::Instant::now() + Duration::from_secs(15);
     loop {
         if std::time::Instant::now() > deadline {
-            anyhow::bail!("http bridge did not listen in time");
-        }
-        if std::net::TcpStream::connect(("127.0.0.1", TEST_PORT)).is_ok() {
-            return Ok((TEST_PORT, child));
+            anyhow::bail!("http bridge did not report a port in time");
         }
         if let Ok(Some(status)) = child.try_wait() {
             anyhow::bail!("http bridge died early: {status:?}");
+        }
+        if let Ok(text) = std::fs::read_to_string(&port_file) {
+            if let Ok(port) = text.trim().parse::<u16>() {
+                if std::net::TcpStream::connect(("127.0.0.1", port)).is_ok() {
+                    return Ok((port, child));
+                }
+            }
         }
         std::thread::sleep(Duration::from_millis(100));
     }

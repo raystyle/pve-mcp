@@ -33,6 +33,12 @@ struct Cli {
     #[arg(long, global = true)]
     port_dir: Option<PathBuf>,
 
+    /// `http` verb: write the actually-bound port to this file (atomic
+    /// replace) so a supervisor can find a port-0 bind. Stderr stays for
+    /// humans; pipes buffer it and no port can be read from there.
+    #[arg(long = "port-file", global = true)]
+    http_port_file: Option<PathBuf>,
+
     #[command(subcommand)]
     command: Command,
 }
@@ -235,7 +241,7 @@ async fn main() -> Result<()> {
         Command::Mcp => mcp::serve_stdio(cli.config).await,
         Command::Http => {
             daemon::ensure_daemon(cli.config.as_deref())?;
-            http::serve(cli.config).await
+            http::serve(cli.config, cli.http_port_file).await
         }
         Command::Install { dir } => run_install(dir, false).await,
         Command::Update { dir } => run_install(dir, true).await,

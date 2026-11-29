@@ -14,7 +14,10 @@ use rmcp::transport::streamable_http_server::{
     session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
 };
 
-pub async fn serve(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
+pub async fn serve(
+    config_path: Option<std::path::PathBuf>,
+    port_file: Option<std::path::PathBuf>,
+) -> anyhow::Result<()> {
     let config = pve_core::config::Config::load(config_path.as_deref())?;
     let bind = config.server.http_bind.clone();
     let token = config.server.http_token.clone();
@@ -35,7 +38,15 @@ pub async fn serve(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()
         router = router.route_layer(middleware::from_fn_with_state(token, bearer_gate));
     }
     let listener = tokio::net::TcpListener::bind(&bind).await?;
-    eprintln!("MCP streamable HTTP listening on http://{bind}/mcp");
+    let addr = listener.local_addr()?;
+    if let Some(port_file) = &port_file {
+        // Atomic replace (temp + rename): a reader never sees a partial
+        // port, same contract as the daemon's admin.port.
+        let tmp = port_file.with_extension("tmp");
+        std::fs::write(&tmp, addr.port().to_string())?;
+        std::fs::rename(&tmp, port_file)?;
+    }
+    eprintln!("MCP streamable HTTP listening on http://{addr}/mcp");
     axum::serve(listener, router)
         .with_graceful_shutdown(async {
             let _ = tokio::signal::ctrl_c().await;
