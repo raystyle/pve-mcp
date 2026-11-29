@@ -1,7 +1,15 @@
 //! Streamable HTTP MCP transport (know-mcp heritage): served by a light
 //! bridge process that forwards tool calls to the daemon; the daemon
 //! stays the single owner of the PVE client.
+//!
+//! When `[server].http_token` is configured, a bearer gate runs in front
+//! of `/mcp` (chroma foundation-api precedent: `route_layer` on the MCP
+//! routes only, so unmatched paths answer 404 without a token round trip).
 
+use axum::body::Body;
+use axum::http::{header, Request, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
 use rmcp::transport::streamable_http_server::{
     session::local::LocalSessionManager, StreamableHttpServerConfig, StreamableHttpService,
 };
@@ -9,6 +17,7 @@ use rmcp::transport::streamable_http_server::{
 pub async fn serve(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
     let config = pve_core::config::Config::load(config_path.as_deref())?;
     let bind = config.server.http_bind.clone();
+    let token = config.server.http_token.clone();
     drop(config);
 
     let config_path = config_path.clone();
@@ -21,7 +30,10 @@ pub async fn serve(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
-    let router = axum::Router::new().nest_service("/mcp", service);
+    let mut router = axum::Router::new().nest_service("/mcp", service);
+    if let Some(token) = token {
+        router = router.route_layer(middleware::from_fn_with_state(token, bearer_gate));
+    }
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     eprintln!("MCP streamable HTTP listening on http://{bind}/mcp");
     axum::serve(listener, router)
@@ -30,4 +42,33 @@ pub async fn serve(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()
         })
         .await?;
     Ok(())
+}
+
+/// Bearer gate: `Authorization: Bearer <token>` must match exactly. A
+/// missing or wrong token answers 401 with a plain bearer challenge —
+/// validated here rather than in tool handlers so a refused token is a
+/// status, not a 200 JSON-RPC error clients treat as success.
+async fn bearer_gate(
+    axum::extract::State(expected): axum::extract::State<String>,
+    request: Request<Body>,
+    next: Next,
+) -> Response {
+    let given = bearer_token(request.headers());
+    if given == Some(expected.as_str()) {
+        return next.run(request).await;
+    }
+    let mut response = StatusCode::UNAUTHORIZED.into_response();
+    response.headers_mut().insert(
+        header::WWW_AUTHENTICATE,
+        axum::http::HeaderValue::from_static("Bearer realm=\"pve-mcp\""),
+    );
+    response
+}
+
+/// The token of an `Authorization: Bearer <token>` header value.
+fn bearer_token(headers: &axum::http::HeaderMap) -> Option<&str> {
+    let value = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    let (scheme, token) = value.trim().split_once(' ')?;
+    let ok = scheme.eq_ignore_ascii_case("bearer") && !token.is_empty();
+    ok.then_some(token)
 }

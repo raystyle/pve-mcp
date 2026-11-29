@@ -23,6 +23,9 @@ token_value = ""           # uuid
 [server]
 # MCP HTTP 传输绑定地址
 http_bind = "127.0.0.1:8766"
+# HTTP 传输 Bearer token；设置后 /mcp 要求 Authorization: Bearer <token>
+# 绑定非回环地址时必填（启动期 fail-closed 拒绝）
+# http_token = "change-me"
 
 [security]
 # 权限档位：full = 全工具面；read_only = 仅查询工具

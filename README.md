@@ -86,6 +86,8 @@ protected_vmids = "106"     # 这些 vmid 任何工具不得改动
 
 Windows 可用变量形 `"command": "${LOCALAPPDATA}/pve-mcp/pve-mcp.exe"`。重启会话即加载；daemon 首次调用自动拉起（无控制台窗口）。
 
+除 stdio 外另有 streamable HTTP 传输：`pve-mcp http`（端点 `http://<http_bind>/mcp`）。默认绑 `127.0.0.1:8766` 无鉴权；绑定非回环地址时**必须**配置 `[server].http_token`（`Authorization: Bearer <token>`，启动期 fail-closed 拒绝无 token 的非回环绑定）。
+
 ### 4. 验证
 
 ```bash

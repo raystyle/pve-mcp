@@ -128,12 +128,17 @@ impl PveConfig {
 pub struct ServerConfig {
     /// HTTP MCP transport bind address.
     pub http_bind: String,
+    /// Bearer token for the HTTP MCP transport. When set, every /mcp
+    /// request must carry `Authorization: Bearer <http_token>`. Required
+    /// (fail-closed) when http_bind is not loopback.
+    pub http_token: Option<String>,
 }
 
 impl Default for ServerConfig {
     fn default() -> Self {
         Self {
             http_bind: "127.0.0.1:8766".to_string(),
+            http_token: None,
         }
     }
 }
@@ -221,12 +226,46 @@ impl Config {
         }
         // protected_vmids parses eagerly: garbage fails at load, not first use.
         let _ = self.protected_vmids_set()?;
+        // Non-loopback HTTP bind without a token is a footgun the operator
+        // would only discover after exposing the tool surface. Fail closed.
+        if let Some(bind) = bind_host(&self.server.http_bind) {
+            let loopback = bind == "127.0.0.1" || bind == "::1" || bind == "localhost";
+            if !loopback && self.server.http_token.is_none() {
+                return Err(crate::error::DomainError::ConfigIo(format!(
+                    "[server].http_bind = {} is not loopback — set [server].http_token (the MCP transport Bearer token) or bind loopback",
+                    bind
+                )));
+            }
+        }
         Ok(())
     }
 
     /// Parsed protected vmid set; empty spec = empty set.
     pub fn protected_vmids_set(&self) -> Result<VmidSet> {
         VmidSet::parse(&self.security.protected_vmids)
+    }
+}
+
+/// Host part of a `host:port` bind string (None on unparseable).
+fn bind_host(bind: &str) -> Option<&str> {
+    // IPv6 literal binds as [::1]:port — strip the brackets.
+    if let Some(rest) = bind.strip_prefix('[') {
+        return rest.split(']').next();
+    }
+    bind.rsplit_once(':').map(|(host, _)| host)
+}
+
+#[cfg(test)]
+mod bind_host_tests {
+    use super::bind_host;
+
+    #[test]
+    fn splits_v4_v6_and_bare() {
+        assert_eq!(bind_host("127.0.0.1:8766"), Some("127.0.0.1"));
+        assert_eq!(bind_host("[::1]:8766"), Some("::1"));
+        assert_eq!(bind_host("[2001:db8::1]:80"), Some("2001:db8::1"));
+        assert_eq!(bind_host("localhost:8766"), Some("localhost"));
+        assert_eq!(bind_host("nosuchhost"), None);
     }
 }
 
@@ -255,6 +294,49 @@ token_value = "secret"
         assert!(!config.pve.verify_ssl);
         assert!(config.pve.token_pair().is_some());
         assert!(config.security.access_tier.allows_writes());
+    }
+
+    #[test]
+    fn rejects_non_loopback_bind_without_token() {
+        let base = r#"
+[pve]
+host = "192.168.88.88"
+token_id = "a"
+token_value = "b"
+
+[server]
+http_bind = "0.0.0.0:8766"
+"#;
+        assert!(
+            load_str(base).is_err(),
+            "non-loopback without token must fail closed"
+        );
+        let with_token = format!("{base}\nhttp_token = \"secret\"\n");
+        let config: Config = toml::from_str(&with_token).unwrap();
+        config.validate().unwrap();
+        assert!(config.server.http_token.is_some());
+
+        // IPv6 loopback is loopback too; IPv6 non-loopback is not.
+        let v6_base = r#"
+[pve]
+host = "192.168.88.88"
+token_id = "a"
+token_value = "b"
+
+[server]
+http_bind = "[::1]:8766"
+"#;
+        load_str(v6_base).unwrap();
+        let v6_public = r#"
+[pve]
+host = "192.168.88.88"
+token_id = "a"
+token_value = "b"
+
+[server]
+http_bind = "[2001:db8::1]:8766"
+"#;
+        assert!(load_str(v6_public).is_err());
     }
 
     #[test]
