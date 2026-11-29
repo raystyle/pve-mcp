@@ -432,6 +432,33 @@ fn vm_list_arm_filters_by_type() -> Result<()> {
     let result = &reply["result"];
     assert_eq!(result["count"], 1);
     assert_eq!(result["guests"][0]["vmid"], 140);
+    // A non-empty result carries no hint.
+    assert!(result.get("hint").is_none());
+
+    stop_daemon(port);
+    let _ = child.kill();
+    Ok(())
+}
+
+#[test]
+fn vm_list_empty_result_carries_acl_hint() -> Result<()> {
+    let mock = spawn_mock_pve()?;
+    let env = setup_env(mock.addr.port())?;
+    let mut child = spawn_daemon(&env)?;
+    let port = wait_ready(&env, Duration::from_secs(15))?;
+
+    // The silent-empty ACL incident: a too-narrow token scope gets HTTP 200
+    // with an empty list. The reply must name the pit instead of looking
+    // like a genuinely empty cluster.
+    mock.state.lock().unwrap().guests = json!([]);
+    let reply = admin(port, "vm_list", json!({}))?;
+    let result = &reply["result"];
+    assert_eq!(result["count"], 0);
+    let hint = result["hint"].as_str().unwrap_or_default();
+    assert!(
+        hint.contains("PVEAuditor") && hint.contains("/ root"),
+        "empty vm_list must carry the ACL hint: {hint}"
+    );
 
     stop_daemon(port);
     let _ = child.kill();

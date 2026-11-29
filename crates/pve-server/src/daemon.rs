@@ -490,7 +490,17 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                     })
                 })
                 .collect();
-            Ok(json!({"count": rows.len(), "guests": rows}))
+            let mut reply = json!({"count": rows.len(), "guests": rows});
+            if rows.is_empty() {
+                // The silent-empty ACL incident: a token scoped to /nodes +
+                // /vms gets HTTP 200 with an EMPTY /cluster/resources (the
+                // 403 classifies loudly, this does not). Name the pit on the
+                // empty read so the operator sees it at first glance.
+                reply["hint"] = json!(
+                    "empty result — if the cluster does have guests, the token ACL is likely scoped too narrow (PVEAuditor must be granted at the / root, Propagate on)"
+                );
+            }
+            Ok(reply)
         }),
         "vm_status" => run_tool(state, |client| {
             let vmid_raw = params

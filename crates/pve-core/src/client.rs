@@ -302,8 +302,9 @@ impl PveClient {
         Ok(())
     }
 
-    /// GET a path and unwrap the envelope's data. `Ok(None)` on 403: the
-    /// read-only token legitimately lacks privilege on some paths.
+    /// GET a path and unwrap the envelope's data. 403 is `Err(Forbidden)`
+    /// with an actionable message (the token lacks privilege on this path);
+    /// `Ok(None)` only means the envelope carried a null/absent `data`.
     pub fn get_json<T: serde::de::DeserializeOwned>(
         &mut self,
         path: &str,
