@@ -1037,9 +1037,8 @@ fn vm_agent_exec_reads_numeric_exited_result() -> Result<()> {
         json!({"vmid": 102, "command": "true", "confirm": true}),
     )?;
     let result = &reply["result"];
-    let inconclusive = result["inconclusive"].as_bool().unwrap_or(false);
     assert!(
-        !inconclusive,
+        result.get("inconclusive").is_none(),
         "numeric exited=1 must be read as exited (got: {result})"
     );
     assert_eq!(result["exitcode"], 0);
