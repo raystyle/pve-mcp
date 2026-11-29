@@ -160,7 +160,43 @@ check("research-feature-alignment", () => {
 });
 
 // ---------------------------------------------------------------------------
-// 5. Hook shape: every hook referenced by settings.json exists on disk.
+// 5. Tool-surface parity: the MCP tools registered in mcp.rs (rmcp #[tool]
+//     macro over `async fn <name>`) must match the README tool table
+//     exactly — a tool added without a README row (or vice versa) is a
+//     documentation drift the mtime graph cannot judge. This check is the
+//     real gate behind the system-graph mcp.rs -> README edge.
+// ---------------------------------------------------------------------------
+check("tool-surface-parity", () => {
+  const mcp = read("crates/pve-server/src/mcp.rs");
+  const registered = new Set(
+    [...mcp.matchAll(/#\[tool\([\s\S]*?\)\]\s*(?:\/\/\/[^\n]*\n\s*)?async fn ([a-z_]+)/g)].map(
+      (m) => m[1],
+    ),
+  );
+  const readme = read("README.md");
+  const table = new Set(
+    [...readme.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).filter((n) => registered.has(n) || /^vm_|^cluster_|^storage_|^task_|^snapshot_|^backup_|^firewall_|^lxc_/.test(n)),
+  );
+  const results = [];
+  if (registered.size === 0) {
+    results.push({ file: "crates/pve-server/src/mcp.rs", text: "no #[tool] fns found — extractor broken" });
+    return results;
+  }
+  for (const name of registered) {
+    if (!table.has(name)) {
+      results.push({ file: "README.md", text: `tool ${name} registered but missing from README table` });
+    }
+  }
+  for (const name of table) {
+    if (!registered.has(name)) {
+      results.push({ file: "README.md", text: `README table lists ${name} but mcp.rs does not register it` });
+    }
+  }
+  return results;
+});
+
+// ---------------------------------------------------------------------------
+// 5b. Hook shape: every hook referenced by settings.json exists on disk.
 // ---------------------------------------------------------------------------
 check("hook-shape", () => {
   const settings = JSON.parse(read(".claude/settings.json"));

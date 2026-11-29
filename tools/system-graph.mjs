@@ -30,10 +30,10 @@ const EDGES = [
   { src: ".claude/settings.json", dst: ".claude/hooks", why: "hook 挂点与实现文件对应（lint hook-shape 已管存在性，mtime 管内容滞后）" },
   { src: ".claude/hooks", dst: "tools/archive-sessions.mjs", why: "hook 归档契约（全量复制）与手动面（增量）同步演进" },
   // Code -> docs
-  { src: "crates/pve-server/src/mcp.rs", dst: "README.md", why: "MCP 工具面增减 → README 工具表" },
+  { src: "crates/pve-server/src/mcp.rs", dst: "README.md", why: "MCP 工具面增减 → README 工具表", ignore: "lint tool-surface-parity 是真闸门（红即拦）；mtime 只测传输层内改的工具面错觉（3ee5015 判例）" },
   { src: "crates/pve-core/src/config.rs", dst: "pve-mcp.toml.example", why: "配置字段增减 → 示例（lint config-example-sync 管 example↔struct；此边管 struct 滞后）" },
   { src: "pve-mcp.toml.example", dst: "README.md", why: "示例字段变更 → README 配置节" },
-  { src: "crates", dst: ".claude/rules/rust-dev.md", why: "新踩坑进战史坑表（坑表只增不减）" },
+  { src: "crates", dst: ".claude/rules/rust-dev.md", why: "新踩坑进战史坑表（坑表只增不减）", ignore: "坑表增行由真踩坑驱动（自省第 4 步裁定），非任何 crates 变更；mtime 对此过敏（测试新增也触发）" },
   // Process assets
   { src: "tools/system-lint.mjs", dst: "justfile", why: "检查面增减 → gate recipe 说明", ignore: "lint gate-docs-alignment 已双向对齐 recipe 名，mtime 语义冗余" },
   { src: ".ad_records", dst: "CLAUDE.md", why: "ADR 进度演进 → 当前状态节", ignore: "CLAUDE.md 状态节是人工摘要非镜像，ADR 状态变化在自省第 4 步裁定，mtime 判据失真" },
@@ -54,34 +54,37 @@ function mtimeOf(rel) {
   const p = join(ROOT, rel);
   if (!existsSync(p)) return 0;
   const st = statSync(p);
-  if (!st.isDirectory()) return st.mtimeMs;
-  // Directory: newest recursive mtime; fall back to git time when the tree is
-  // clean (checkout/reclone resets mtimes, and graph runs must not go blind).
+  // Both sides get max(mtime, git time): a clean checkout resets mtimes to
+  // clone time (blindness), and a same-commit src/dir vs dst/file pair with
+  // yesterday-mtime dst would flag false STALE when only the src side took
+  // the git-time fallback. Taking the max on BOTH sides keeps one side's
+  // fallback from manufacturing an edge violation on the other.
   let newest = st.mtimeMs;
-  const walk = (d) => {
-    let entries;
-    try {
-      entries = readdirSync(d, { withFileTypes: true });
-    } catch {
-      return;
-    }
-    for (const e of entries) {
-      if (e.name === ".git") continue;
-      const full = join(d, e.name);
+  if (st.isDirectory()) {
+    const walk = (d) => {
+      let entries;
       try {
-        if (e.isDirectory()) walk(full);
-        else {
-          const m = statSync(full).mtimeMs;
-          if (m > newest) newest = m;
-        }
+        entries = readdirSync(d, { withFileTypes: true });
       } catch {
-        // unreadable entry — skip
+        return;
       }
-    }
-  };
-  walk(p);
-  const g = gitTime(rel);
-  return Math.max(newest, g);
+      for (const e of entries) {
+        if (e.name === ".git") continue;
+        const full = join(d, e.name);
+        try {
+          if (e.isDirectory()) walk(full);
+          else {
+            const m = statSync(full).mtimeMs;
+            if (m > newest) newest = m;
+          }
+        } catch {
+          // unreadable entry — skip
+        }
+      }
+    };
+    walk(p);
+  }
+  return Math.max(newest, gitTime(rel));
 }
 
 function main() {

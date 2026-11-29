@@ -29,7 +29,7 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 
 | 候选项 | 来源 | 状态 |
 | --- | --- | --- |
-| 写面 dispatch arms 集成测试补齐（backup/firewall/power 写路径） | mock 套件已有 403 端点 | 候选 |
+| 写面 dispatch arms 集成测试补齐（backup/firewall/power 写路径） | mock 套件已有 403 端点 | ✅ 2026-11-29 交付（dispatch_mock_test 8→17：power 幂等/gate/403 流、snapshot 三动作+注入墙、backup list/dry-run、firewall create 映射、vm_delete running 拒绝；mock 加写入记录器） |
 | ACL 静默空的读面上报改进（403 与空列表区分） | token ACL 坑 | 候选 |
 | HTTP 传输认证（当前 127.0.0.1 无鉴权，绑定非回环需加） | NANDI 先例 | 候选 |
 | CHANGELOG.md（Keep a Changelog 形态，v0.1.0 + v0.2.0 双节） | 发布规范 | 候选 |
