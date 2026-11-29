@@ -106,6 +106,8 @@ paths:
 | 坑 | 规则 |
 | --- | --- |
 | QGA argv ~8KiB 硬顶（b64 超 ~3k 字符必截断） | guest_exec 载荷分片 ≤2800 字符/片，fail-fast 断言（M035） |
+| **PVE QGA exec 响应三形态坑**：`exited` 是数字 1/0 非布尔；`out-data` 在 API 面是明文（QGA base64 已被服务端解码）；结果**首读即毁**（首读后报 "PID does not exist"） | 三条都已钉进 `ExecStatus` 类型（`BoolOrNumber` 反序列化 + 明文透传 + 注释），契约测试用真实集群样本（`test-support/fixtures/`）——**mock 只许重放样本，手编 mock 编的是作者的误解**（本 bug 穿过 82 个全绿测试） |
+| **改 `clippy.toml` 不失效增量 lint 缓存**——本地绿但 CI 干净构建抓出新违规 | 改 disallowed-methods 后必须 touch 全部目标（或 clean lint 缓存）再信本地绿 |
 | QGA 长载荷超等待窗（回 255，客端仍在跑） | 长载荷发射后轮询收果，不让通道同步等完（M034） |
 | pc-q35 无 IDE 总线；sata 变更不热插须重启 | ISO 挂 sata 槽；提示需要重启生效（M040） |
 | dir 存储 iso 真实落点 `<path>/template/iso/` | volid 引用形 `isos:iso/<名>.iso`（M040） |
