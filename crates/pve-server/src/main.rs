@@ -666,8 +666,11 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
         let copy_result = std::fs::copy(src, &tmp).and_then(|_| rename_with_retry(&tmp, dest));
         if let Err(err) = copy_result {
             let _ = std::fs::remove_file(&tmp);
-            return Err(anyhow::Error::from(err))
-                .with_context(|| format!("installing {}", dest.display()));
+            return Err(anyhow::Error::new(err).context(format!(
+                "installing {} — the target may be held by a running process \
+                 (stop it first: pve-cli daemon stop, close pve-cli sessions)",
+                dest.display()
+            )));
         }
         println!("[{verb}] {label}: {}", dest.display());
     }
@@ -684,6 +687,11 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
     }
 
     // 4. Self-check both copies, then bring the daemon back if it was up.
+    //    --help proves the copy runs; the source size is echoed so a
+    //    STALE SOURCE (running update from an old build — the half-old
+    //    install incident) is visible to the operator instead of hiding
+    //    behind a version string that did not change.
+    let src_len = std::fs::metadata(&exe).map(|m| m.len()).ok();
     for (dest, label) in [(&mcp_dest, "pve-mcp"), (&cli_dest, "pve-cli")] {
         let status = std::process::Command::new(dest)
             .arg("--help")
@@ -697,6 +705,13 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
                 bail!("{label} copy failed self-check: {other:?} — removed");
             }
         }
+    }
+    if let Some(len) = src_len {
+        println!(
+            "[{verb}] source build: {} bytes — if this is not the build you expected, \
+             rebuild and rerun",
+            len
+        );
     }
     if was_running {
         println!("[{verb}] restarting daemon...");
