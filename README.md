@@ -100,6 +100,7 @@ pve-cli cluster status        # 或在 Claude Code 会话里直接问"集群概�
 pve-cli cluster status | list --ty lxc
 pve-cli vm status 102 | start 102 | shutdown 102 --confirm
 pve-cli vm create --name test-1 --template 100 --confirm
+pve-cli vm agent-exec 106 --command docker --args ps --confirm
 pve-cli vm delete 102 --confirm
 pve-cli daemon status | stop
 pve-cli <verb> --json         # 机器可读信封

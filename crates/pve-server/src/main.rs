@@ -199,6 +199,24 @@ pub enum VmCommand {
         #[arg(long)]
         confirm: bool,
     },
+    /// Run a command in a qemu guest via the QEMU guest agent
+    /// (dry-run until --confirm; protected guests require --confirm
+    /// like the vm_agent_exec MCP tool).
+    AgentExec {
+        vmid: u32,
+        /// Program to run (guest-side binary name or path).
+        #[arg(long)]
+        command: String,
+        /// Arguments passed to the program (repeat or space-split).
+        #[arg(long = "args", value_delimiter = ' ')]
+        args: Vec<String>,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+        /// Follow to completion; --no-wait returns the pid only.
+        #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
+        wait: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -440,6 +458,60 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                         "destroyed: ok={} exit={}",
                         reply_bool(r, "ok"),
                         r["exitstatus"].as_str().unwrap_or("?"),
+                    )
+                }
+            }),
+        ),
+        PveCliVerb::Vm {
+            command:
+                VmCommand::AgentExec {
+                    vmid,
+                    command,
+                    args,
+                    confirm,
+                    wait,
+                },
+        } => (
+            "vm_agent_exec",
+            json!({
+                "vmid": vmid,
+                "command": command,
+                "args": args,
+                "confirm": confirm,
+                "wait": wait,
+            }),
+            Box::new(|r| {
+                if reply_bool(r, "dry_run") {
+                    let plan = &r["plan"];
+                    format!(
+                        "dry-run: exec {:?} {:?} in vmid {}{} — pass --confirm to execute",
+                        plan["command"].as_str().unwrap_or("?"),
+                        plan["args"],
+                        plan["vmid"].as_u64().unwrap_or(0),
+                        if reply_bool(plan, "protected") {
+                            " (protected)"
+                        } else {
+                            ""
+                        },
+                    )
+                } else if reply_bool(r, "inconclusive") {
+                    format!(
+                        "inconclusive: pid {} — short-lived exec may have completed; retry",
+                        r["pid"].as_u64().unwrap_or(0),
+                    )
+                } else if r.get("started").is_some() {
+                    format!("started pid {} (no-wait)", r["pid"].as_u64().unwrap_or(0))
+                } else if r.get("timeout").is_some() {
+                    format!(
+                        "still running: pid {} — poll again",
+                        r["pid"].as_u64().unwrap_or(0),
+                    )
+                } else {
+                    format!(
+                        "exit {}: {}{}",
+                        r["exitcode"].as_i64().unwrap_or(-1),
+                        r["out"].as_str().unwrap_or(""),
+                        r["err"].as_str().unwrap_or(""),
                     )
                 }
             }),
