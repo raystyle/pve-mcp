@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-11-29
+
+### Fixed
+
+- **`vm_agent_exec` 永远 inconclusive（所有命令，含长命 sleep）**：PVE 9.2 `exec-status` 的 `exited` 是数字 1/0 非布尔，daemon 的 `as_bool()` 恒 false → 自己首读吞掉结果后盲目重试 → "PID does not exist" 10 次后报 inconclusive。同读第二坑：`out-data` 在 API 面是明文（QGA base64 已被 PVE 服务端解码）。修复 = 数字/布尔双形态解析 + 明文透传；真实验证：`echo` → `exitcode 0` + 正文输出
+
+### Changed
+
+- **QGA exec 边界类型化**（自省裁定：响应契约缺失是结构性根因）：`ExecStatus`/`ExecStart` 品牌类型进 `pve-core/api.rs`（`BoolOrNumber` 反序列化器）；契约测试解码真实集群样本（`test-support/fixtures/`）；mock 一律重放样本，禁手编响应形
+- **clippy 封 `serde_json::Value::as_bool`**（workspace `disallowed-methods`）：PVE 布尔以 0/1 数字上网，即席 Value 探测是潜在契约 bug；自家参数经 `param_bool`/`reply_bool` 单点豁免
+- 403 错误消息点名 QGA 写面权限（`VM.GuestAgent.Unrestricted`）与读面修复路径
+
 ## [0.2.0] — 2026-11-29
 
 ### Added
@@ -38,6 +50,7 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/raystyle/pve-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/raystyle/pve-mcp/releases/tag/v0.1.0

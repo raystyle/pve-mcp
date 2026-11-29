@@ -1054,7 +1054,7 @@ dependencies = [
 
 [[package]]
 name = "pve-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "dunce",
  "rustls",
@@ -1069,7 +1069,7 @@ dependencies = [
 
 [[package]]
 name = "pve-server"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -1566,7 +1566,7 @@ dependencies = [
 
 [[package]]
 name = "test-support"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "tempfile",
 ]

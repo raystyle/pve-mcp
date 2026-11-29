@@ -50,3 +50,9 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 ## 是否满足需求
 
 **满足**（2026-11-29 判定）：HTTP 传输 + 结构对齐 + token ACL + README 四子需求全交付；v0.2.0 积攒四候选全清（写面测试 81 绿、ACL 上报、HTTP 认证、CHANGELOG），封版附加三件（Unix 死锁修复、parity lint、tools 数勘误）；三平台 CI 矩阵全绿后才打 tag。封版过程本身验证了"积攒后批量封版"节奏：两个真产品 bug（Unix 死锁、WMI 黑窗回归面）由覆盖套件与三平台矩阵抓获。
+
+## 追加：v0.2.1 缺陷修复封版（2026-11-29）
+
+- **需求**（用户指令）："review 下还有类似 bug 么" → 同族排查收敛后用户裁定根因为"API 业务契约、品牌契约问题没有做好" → 自省轮三层吸收（ExecStatus 类型边界 / 真实样本钉 mock / clippy 封 as_bool）→ "测试完备后就封新版，本机安装更新"
+- **交付**：vm_agent_exec inconclusive 修复（数字 exited + 明文 out-data）、类型化边界 + 样本重放 mock + as_bool 封禁、403 消息点名 GuestAgent.Unrestricted；85 测试 / 11 lint / CI 三平台绿
+- **产物**：v0.2.1 tag + release 资产；本机 `pve-mcp update`；战史坑表 +2 行（QGA 三形态坑、clippy cache 陷阱）
