@@ -5,18 +5,15 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 4c157d31-8ac3-4802-b05d-514d1319b0f9
-  modified: 2026-11-27T08:13:22.995Z
+  modified: 2026-11-28T15:28:35.888Z
 ---
 
-# 工作状态（2026-11-27 更新）
+# 工作状态（2026-11-28 更新）
 
-- 阶段：目标达成——17/17 工具交付+真实集群验收；三平台 49×3 终验全绿（9f4432c）；ADR-001 判定满足
-- 代码：67 测试 × 3 平台全绿（纯函数 9 + mock-PVE 集成 8 新增）；token 主通道；install/update 进 %LOCALAPPDATA% 并入 PATH
-- MCP 接入形态（用户裁定）：项目级 `.mcp.json`（untracked），名字 `pve-mcp`，非 user-scope
-- 五连测实录：cluster_status / vm_list lxc / vm_status 102 / 140 关机被护 / create dry-run 126
-- 独立审查：reviewer 代理正在跑首轮（blocking/report 分级），结论归档 `.review/`
-- 待办：审查结论处理 → 剩余 9 工具（vm_metrics/vm_agent/backup_manage/firewall_manage/lxc_exec/vm_agent_exec/vm_config/migrate/HTTP 传输）→ pvebot token 接入
-- peer 会话驻留：lan-mac/t1p、lan-ubuntu/t2c（pve-mcp 工作台，`~/repos/pve-mcp`）
-- 关键教训已固化：verify skill 坑表（spawn 绝对路径/全地址/信任对话框/CRLF/假绿）；E0382 根因借用化；daemon-run 隐藏动词
+- 阶段：v0.1.0 已发（GitHub release 6 资产）+ 本机 install 验收通过；v0.2.0 积攒期（ADR-003：HTTP 传输已交付，候选 = 写面测试/ACL 上报/HTTP 认证/CHANGELOG）
+- 代码：67 测试全绿；17 工具；token 主通道；HTTP + stdio 双传输；三仓项目级 `.mcp.json` 接入
+- 开发体系（2026-11-28 loop × graph 轮，先例 hvperv-harness）：system-graph（13 辆依赖图，deps/health 双模式）进 `just ci`；adr-trigger Stop hook（方向决定未 ADR 化→exit 2 打回）；archive-sessions 手动增量归档（byte-offset）；intent-trace 量化画像（63 指令/221 编辑/84 文件首跑数据）；self-reflection 升三源版（transcript+git+先例，第 0 步 loop/graph 基线）
+- peer 会话驻留：lan-mac/t1p、lan-ubuntu/t2c（每次推送后同伴轮）
+- 未晋级教训候选机制生效中（自省第 4 步指纹表）
 
 关联：[[pve-environment]] [[decisions-pending]]

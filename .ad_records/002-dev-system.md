@@ -31,6 +31,7 @@
 | git init + 远程   | ✅ 完成  | main 已推送 github.com/raystyle/pve-mcp |
 | 三平台 peer 轮    | ✅ 首战全绿 | 每次推送后常态轮（verify skill 固化） |
 | 全局 lint         | ✅ 完成  | system-lint 10 检查进 just ci    |
+| loop × graph 轮（先例 hvperv-harness） | ✅ 完成 | 用户指令"完善我们项目的 loop 和 graph"：system-graph（13 边 deps/health）+ adr-trigger Stop hook + archive-sessions 手动增量归档 + intent-trace 量化画像 + self-reflection 升三源版；graph 进 just ci |
 
 ## 最终产物
 
@@ -43,6 +44,7 @@
 | 配置           | `.claude/settings.json`（权限 + hooks + plansDirectory）、`.claude/settings.local.json`、`.mcp.json`（项目级，untracked） |
 | 研究库         | `.research/`（README + dev-system/ + feature-scan/ + peer-round/）                             |
 | 全局 lint      | `tools/system-lint.mjs`（10 检查）+ `.gitattributes`（LF 钉死）                                |
+| loop × graph   | `tools/system-graph.mjs`（13 边依赖图）+ `tools/adr-trigger.mjs`（Stop hook）+ `tools/archive-sessions.mjs` + `tools/intent-trace.mjs` |
 | 构建门         | `justfile`（fmt → clippy → nextest → doc → system-lint）                                       |
 | 先例研究       | `.research/dev-system/`（体系/rust 模式/PVE 客户端/system-lint 四份 notes）                    |
 

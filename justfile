@@ -25,8 +25,18 @@ test-doc:
 system-lint:
     node tools/system-lint.mjs
 
+# Dev-system dependency graph health (fact source -> derived doc sync).
+# STALE edges are loop debt: sync the derived side or adjudicate with ignore.
+# deps mode: just graph deps <path-fragment> shows reverse deps.
+graph:
+    node tools/system-graph.mjs health
+
+# Reverse deps: which faces must be re-checked after touching a path.
+graph-deps target:
+    node tools/system-graph.mjs deps {{target}}
+
 # The full check gate
-ci: fmt lint test test-doc system-lint
+ci: fmt lint test test-doc system-lint graph
 
 # Release build (thin-LTO)
 build:

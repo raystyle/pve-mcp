@@ -43,7 +43,6 @@ process.stdin.on("end", () => {
     copyFileSync(transcriptPath, dest);
     const reason = typeof input.reason === "string" ? input.reason : "other";
     const date = new Date().toISOString().slice(0, 10);
-    const indexRow = `| ${sessionId.slice(0, 8)} | ${date} | ${reason} | \`${sessionId}.jsonl\` |\n`;
     const index = join(sessionsDir, "INDEX.md");
     if (!existsSync(index)) {
       appendFileSync(
@@ -51,7 +50,19 @@ process.stdin.on("end", () => {
         "# 会话归档索引\n\n> 实体（.jsonl）gitignored 不进 git；本索引进 git。\n\n| 短 id | 日期 | 结束原因 | 文件 |\n| --- | --- | --- | --- |\n",
       );
     }
-    appendFileSync(index, indexRow);
+    // Dedupe by short id: one session ending multiple times (restarts, prompt
+    // input exits) must not fan out index rows for one body.
+    const existing = readFileSync(index, "utf8");
+    const shortId = sessionId.slice(0, 8);
+    const alreadyIndexed = new Set(
+      existing
+        .split("\n")
+        .filter((l) => l.startsWith("| "))
+        .map((l) => l.split("|")[1]?.trim()),
+    );
+    if (!alreadyIndexed.has(shortId)) {
+      appendFileSync(index, `| ${shortId} | ${date} | ${reason} | \`${sessionId}.jsonl\` |\n`);
+    }
     console.error(`[pve-mcp session-archive] mirrored ${sessionId} (${reason}) -> ${dest}`);
   } catch (error) {
     console.error(`[pve-mcp session-archive] skipped: ${error instanceof Error ? error.message : String(error)}`);

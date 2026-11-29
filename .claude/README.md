@@ -15,18 +15,19 @@
 
 | 资产                | 职责                                                            | 写入者 | 本仓内容                                              |
 | ------------------- | ---------------------------------------------------------------- | ------ | ----------------------------------------------------- |
-| **`settings.json`** | 权限 allowlist + hooks 配置 + plansDirectory                    | 人     | cargo/just/git 常规操作 allowlist + 三 hooks          |
-| **`hooks/**`**      | **确定性强制**：必须拦的动作，CLAUDE.md 只是约定、hook 才是检查门 | 人     | guard-dangerous.mjs / verify-evidence.mjs / archive-session.mjs + with-node.sh |
+| **`settings.json`** | 权限 allowlist + hooks 配置 + plansDirectory                    | 人     | cargo/just/git 常规操作 allowlist + hooks          |
+| **`hooks/**`**      | **确定性强制**：必须拦的动作，CLAUDE.md 只是约定、hook 才是检查门 | 人     | guard-dangerous.mjs / verify-evidence.mjs / adr-trigger.mjs / archive-session.mjs + with-node.sh |
 | **`agents/reviewer.md`** | 独立审查代理定义（新上下文、代码+安全一体）                 | 人     | 审查流程 + PVE 证据分级                               |
 
-## 会话反哺闭环
+## 会话反哺闭环（loop × graph）
 
-会话数据是体系进化的原料：
+会话数据是体系进化的原料。**loop**（决策不落地不收口）与 **graph**（改事实源派生物必须回看）双面驱动：
 
-1. **归档**：SessionEnd hook 镜像 transcript 到 `.claude/sessions/`（`PVE_MCP_SESSION_ARCHIVE=0` 可关）
-2. **分析**：用 `/self-reflection` 读会话 transcript，提炼修正模式（用户纠正/反复返工/纪律违规）
-3. **提炼**：从分析中识别重复模式
-4. **晋级**：按 Miss→Rule 流程沉淀——出现 ≥2 次的模式进 rules/skill/hook；单次重大决定进 ADR；先例与证据进 `.research/`
+1. **归档**：SessionEnd hook 镜像 transcript 到 `.claude/sessions/`（`PVE_MCP_SESSION_ARCHIVE=0` 可关）；进行中/漏归档会话用 `node tools/archive-sessions.mjs` 增量补
+2. **决策闭环**：adr-trigger（Stop hook）扫方向决定信号，未 ADR 化则打回走 `/adr`
+3. **分析**：用 `/self-reflection`（三源：transcript + git 轨迹 + 先例对照）提炼修正模式；`node tools/intent-trace.mjs <id>` 出逐文件修改轨迹画像
+4. **晋级**：按 Miss→Rule 流程沉淀——出现 ≥2 次的模式进 rules/skill/hook/lint；单次重大决定进 ADR；先例与证据进 `.research/`
+5. **graph 验收**：`node tools/system-graph.mjs health`——STALE 边 = 派生物滞后，逐条同步或裁定忽略；反向依赖查 `deps` 模式
 
 ## 判据（什么放哪）
 
