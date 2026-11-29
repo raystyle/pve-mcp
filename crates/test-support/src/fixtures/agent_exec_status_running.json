@@ -1,0 +1,6 @@
+{
+  "_contract": "Real exec-status sample captured from PVE 9.2 (lan-pve, guest 106, 2026-11-29): poll of a running `sleep 4` exec. Shape facts this sample pins: no exitcode yet, exited is a NUMBER (0).",
+  "data": {
+    "exited": 0
+  }
+}

@@ -643,11 +643,8 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
         }),
         "vm_power" => {
             let vmid = guest_guard(state, &params)?;
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
-            let wait = params.get("wait").and_then(|v| v.as_bool()).unwrap_or(true);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
+            let wait = param_bool(&params, "wait").unwrap_or(true);
             run_tool(state, move |client| {
                 let action: pve_core::PowerAction = params
                     .get("action")
@@ -705,10 +702,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
             })
         }
         "vm_create" => {
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             let name = params
                 .get("name")
                 .and_then(|v| v.as_str())
@@ -790,10 +784,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
         }
         "vm_delete" => {
             let vmid = guest_guard(state, &params)?;
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             run_tool(state, move |client| {
                 let guest = client.locate_guest(vmid).map_err(|e| e.to_string())?;
                 let status = client.guest_status_str(&guest).map_err(|e| e.to_string())?;
@@ -850,10 +841,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "action required (list|run|restore)".to_string())?
                 .to_string();
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             // list is pure read; run/restore go through the write gate.
             let target = if action == "list" {
                 None
@@ -1014,10 +1002,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
         }
         "lxc_exec" => {
             let vmid = guest_guard(state, &params)?;
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             let command = params
                 .get("command")
                 .and_then(|v| v.as_str())
@@ -1084,10 +1069,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
             let vmid = pve_core::Vmid::try_from(vmid_raw)
                 .map_err(|_| "vmid must be 100..=999999".to_string())?;
             let protected_extra = state.protected_vmids.contains(vmid);
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             let command = params
                 .get("command")
                 .and_then(|v| v.as_str())
@@ -1127,12 +1109,11 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                 let arg_refs: Vec<&str> = args.iter().map(String::as_str).collect();
                 let start = client
                     .agent_exec_start(&guest, &command, &arg_refs)
-                    .map_err(|e| e.to_string())?
-                    .unwrap_or(serde_json::Value::Null);
+                    .map_err(|e| e.to_string())?;
                 // If the caller asks to follow: poll until exited (cap at
                 // wait_timeout); otherwise return the pid immediately.
-                let pid = start.get("pid").and_then(|p| p.as_u64());
-                let follow = params.get("wait").and_then(|v| v.as_bool()).unwrap_or(true);
+                let pid = start.and_then(|s| s.pid);
+                let follow = param_bool(&params, "wait").unwrap_or(true);
                 match (pid, follow) {
                     (Some(pid), true) => {
                         let deadline = std::time::Instant::now()
@@ -1163,26 +1144,13 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                                 }
                                 Err(e) => return Err(e.to_string()),
                             };
-                            // PVE 9.2 measured: "exited" arrives as a NUMBER
-                            // (1/0), not a bool — as_bool() alone reads it
-                            // as not-exited forever. Accept both forms.
-                            // The result is one-shot (consumed by this very
-                            // read): misreading it burns the record.
-                            let exited = st
-                                .get("exited")
-                                .map(|v| v.as_bool().unwrap_or(v.as_i64().unwrap_or(0) != 0))
-                                .unwrap_or(false);
-                            if exited {
-                                // out-data/out-err are PLAIN TEXT here (the
-                                // API face decodes the QGA base64 before
-                                // answering — pvesh/API parity pit M021);
-                                // pass through verbatim.
+                            if st.is_exited() {
                                 return Ok(json!({
                                     "vmid": vmid.get(),
                                     "pid": pid,
-                                    "exitcode": st.get("exitcode").cloned().unwrap_or(serde_json::Value::Null),
-                                    "out": st.get("out-data").cloned().unwrap_or(serde_json::Value::Null),
-                                    "err": st.get("out-err").cloned().unwrap_or(serde_json::Value::Null),
+                                    "exitcode": st.exitcode,
+                                    "out": st.out_data,
+                                    "err": st.out_err,
                                 }));
                             }
                             if std::time::Instant::now() >= deadline {
@@ -1199,16 +1167,13 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                     (Some(pid), false) => {
                         Ok(json!({"vmid": vmid.get(), "pid": pid, "started": true}))
                     }
-                    (None, _) => Err(format!("guest agent returned no pid: {start}")),
+                    (None, _) => Err("guest agent returned no pid".to_string()),
                 }
             })
         }
         "vm_config" => {
             let vmid = guest_guard(state, &params)?;
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             // fields: object of key=value pairs to set on the guest config
             let fields_obj = params
                 .get("fields")
@@ -1270,10 +1235,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                 .and_then(|v| v.as_str())
                 .ok_or_else(|| "action required (list|create|delete)".to_string())?
                 .to_string();
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             let vmid = if action == "list" {
                 let raw = params
                     .get("vmid")
@@ -1379,10 +1341,7 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
             } else {
                 guest_guard(state, &params)?
             };
-            let confirm = params
-                .get("confirm")
-                .and_then(|v| v.as_bool())
-                .unwrap_or(false);
+            let confirm = param_bool(&params, "confirm").unwrap_or(false);
             let snap_raw = params
                 .get("name")
                 .and_then(|v| v.as_str())
@@ -1528,6 +1487,15 @@ fn downsample(rows: &[Value], cap: usize) -> Vec<Value> {
             rows[idx.min(rows.len() - 1)].clone()
         })
         .collect()
+}
+
+/// Read a bool from OUR admin-plane params (rmcp/CLI decode gives real
+/// JSON booleans — never PVE's 0/1 numbers). The single exemption point
+/// for the clippy Value::as_bool ban, which exists because PVE responses
+/// encode booleans as numbers.
+#[allow(clippy::disallowed_methods)]
+fn param_bool(params: &Value, key: &str) -> Option<bool> {
+    params.get(key).and_then(|v| v.as_bool())
 }
 
 fn run_tool<F>(state: &Arc<AdminState>, f: F) -> std::result::Result<Value, String>

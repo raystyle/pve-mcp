@@ -1,0 +1,10 @@
+# Project lint rulings (see .claude/rules/rust-dev.md — pitfalls become
+# enforced rules, each with its reason).
+disallowed-methods = [
+  # serde_json::Value::as_bool is the wrong tool for PVE API responses:
+  # PVE reports booleans as 0/1 NUMBERS in QGA fields (exec-status
+  # "exited" — the vm_agent_exec always-inconclusive bug). Decode through
+  # the typed boundary (pve-core api.rs structs) instead; as_bool() on a
+  # PVE response Value is a latent contract bug.
+  { path = "serde_json::Value::as_bool", reason = "PVE booleans arrive as 0/1 numbers; decode at the typed boundary (api.rs structs), not ad-hoc Value probing" },
+]

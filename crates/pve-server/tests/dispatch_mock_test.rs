@@ -161,7 +161,14 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
             .unwrap_or(0);
         let mut st = st.lock().unwrap();
         if pid == 0 {
-            return Ok(axum::Json(json!({ "data": { "exited": 0 } })));
+            // Replay the real-cluster sample verbatim (the fixture IS the
+            // full response, `_contract` annotation included — extra keys
+            // pass through the envelope harmlessly): running exec, numeric
+            // exited=0.
+            return Ok(axum::Json(
+                serde_json::from_str::<Value>(test_support::AGENT_EXEC_STATUS_RUNNING)
+                    .expect("fixture parses"),
+            ));
         }
         // Simulate a fast exec: the FIRST poll already sees the finished
         // result; from the SECOND poll the record is gone (consumed by the
@@ -172,14 +179,12 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
             .and_modify(|n| *n += 1)
             .or_insert(1);
         if *polls == 1 {
-            // out-data is PLAIN TEXT on the API face (PVE 9.2 measured —
-            // the API layer decodes the QGA base64 before answering).
-            Ok(axum::Json(json!({ "data": {
-                "exited": 1,
-                "exitcode": 0,
-                "out-data": "ok\n",
-                "out-err": "",
-            } })))
+            // Replay the real-cluster sample verbatim: finished exec,
+            // numeric exited=1, PLAIN-TEXT out-data.
+            Ok(axum::Json(
+                serde_json::from_str::<Value>(test_support::AGENT_EXEC_STATUS_FINISHED)
+                    .expect("fixture parses"),
+            ))
         } else {
             Err((
                 StatusCode::BAD_GATEWAY,
@@ -1039,7 +1044,7 @@ fn vm_agent_exec_reads_numeric_exited_result() -> Result<()> {
     );
     assert_eq!(result["exitcode"], 0);
     // out-data passes through verbatim (plain text on the API face).
-    assert_eq!(result["out"], "ok\n");
+    assert_eq!(result["out"], "contract-sample\n");
 
     stop_daemon(port);
     let _ = child.kill();

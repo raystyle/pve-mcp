@@ -1,0 +1,8 @@
+{
+  "_contract": "Real exec-status sample captured from PVE 9.2 (lan-pve, guest 106, 2026-11-29): finished exec of `echo contract-sample`. Shape facts this sample pins: exited is a NUMBER (1), out-data is PLAIN TEXT (API face already decoded the QGA base64). The record is one-shot — the first GET consumes it.",
+  "data": {
+    "exitcode": 0,
+    "exited": 1,
+    "out-data": "contract-sample\n"
+  }
+}

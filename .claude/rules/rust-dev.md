@@ -44,6 +44,7 @@ paths:
 - 单文件 >1000 行按职责拆分
 - 禁 `unwrap()`/`expect()` 于非测试路径（daemon 长驻进程，panic 即死）——锁 poisoned 时报错降级，不 panic
 - 项目专属 lint 踩坑后进 `clippy.toml` 的 `disallowed-methods`，每条注明原因，随 clippy 强制（先例 know-mcp）
+- **PVE 响应一律走类型化边界**（`pve-core/api.rs` 结构体 + 自定义反序列化），禁止在消费端对响应 `Value` 做 `as_bool()` 等即席探测——clippy `disallowed-methods` 已封 `serde_json::Value::as_bool`（vm_agent_exec 数字布尔 bug 定谳）；自家管理面/CLI 参数是自家 JSON（真布尔），经 `param_bool`/`reply_bool` 单点豁免
 
 ## 域值品牌类型（默认必用，新旧一律）
 

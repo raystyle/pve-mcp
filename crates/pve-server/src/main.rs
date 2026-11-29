@@ -212,6 +212,17 @@ pub enum DaemonCommand {
 /// True when this process was launched through the `pve-cli` copy (the exe
 /// file stem is the dispatch key — same routing mcp2cli used for its
 /// copied aliases on Windows).
+/// Read a bool from a DAEMON ADMIN-PLANE reply (our own JSON — the daemon
+/// normalizes PVE's 0/1 numbers to real booleans before answering). The
+/// CLI-side exemption point for the clippy Value::as_bool ban; the ban
+/// exists because PVE API responses encode booleans as numbers. The one
+/// PVE-shaped exception, vm_list's `template` field, is daemon-normalized
+/// too (vm_list maps is_template() -> bool at the boundary).
+#[allow(clippy::disallowed_methods)]
+fn reply_bool(reply: &serde_json::Value, key: &str) -> bool {
+    reply[key].as_bool().unwrap_or(false)
+}
+
 fn pve_cli_invoked() -> bool {
     std::env::current_exe()
         .ok()
@@ -321,7 +332,7 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                             g["ty"].as_str().unwrap_or("?"),
                             g["status"].as_str().unwrap_or("?"),
                             g["node"].as_str().unwrap_or("?"),
-                            if g["template"].as_bool().unwrap_or(false) {
+                            if reply_bool(&g, "template") {
                                 "[tpl]"
                             } else {
                                 ""
@@ -390,7 +401,7 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                 "vm_create",
                 params,
                 Box::new(|r| {
-                    if r["dry_run"].as_bool().unwrap_or(false) {
+                    if reply_bool(r, "dry_run") {
                         let plan = &r["plan"];
                         format!(
                             "dry-run: clone {} -> vmid {} named {} (pass --confirm to execute)",
@@ -402,7 +413,7 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                         format!(
                             "created vmid {}: ok={} exit={}",
                             r["new_vmid"].as_u64().unwrap_or(0),
-                            r["ok"].as_bool().unwrap_or(false),
+                            reply_bool(r, "ok"),
                             r["exitstatus"].as_str().unwrap_or("?"),
                         )
                     }
@@ -415,7 +426,7 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
             "vm_delete",
             json!({"vmid": vmid, "confirm": confirm}),
             Box::new(|r| {
-                if r["dry_run"].as_bool().unwrap_or(false) {
+                if reply_bool(r, "dry_run") {
                     let plan = &r["plan"];
                     format!(
                         "dry-run: destroy vmid {} ({} on {}, {}) — pass --confirm to execute",
@@ -427,7 +438,7 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                 } else {
                     format!(
                         "destroyed: ok={} exit={}",
-                        r["ok"].as_bool().unwrap_or(false),
+                        reply_bool(r, "ok"),
                         r["exitstatus"].as_str().unwrap_or("?"),
                     )
                 }
@@ -478,13 +489,13 @@ fn power_call(vmid: u32, action: &str, confirm: bool) -> VerbCall {
         "vm_power",
         json!({"vmid": vmid, "action": action, "confirm": confirm, "wait": true}),
         Box::new(|r| {
-            if r["skipped"].as_bool().unwrap_or(false) {
+            if reply_bool(r, "skipped") {
                 format!("skipped: {}", r["reason"].as_str().unwrap_or("?"))
             } else {
                 format!(
                     "{}: ok={} exit={}",
                     r["action"].as_str().unwrap_or("?"),
-                    r["ok"].as_bool().unwrap_or(false),
+                    reply_bool(r, "ok"),
                     r["exitstatus"].as_str().unwrap_or("?"),
                 )
             }

@@ -120,6 +120,73 @@ pub struct SshExecOutput {
     pub stderr: String,
 }
 
+/// QGA exec-start response (POST /agent/exec): the guest-side pid of the
+/// started process.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ExecStart {
+    #[serde(default)]
+    pub pid: Option<u64>,
+}
+
+/// QGA exec-status (GET /agent/exec-status?pid=). The response-shape
+/// contract lives HERE, not at each consumer: `exited` arrives as a
+/// NUMBER (1/0) on PVE 9.2 — never a bool — and `out-data`/`out-err`
+/// are plain text (the QGA base64 is decoded server-side). The record
+/// is one-shot: the first read consumes it; later polls 5xx with
+/// "PID does not exist".
+#[derive(Debug, Clone, Deserialize)]
+pub struct ExecStatus {
+    pub exited: BoolOrNumber,
+    #[serde(rename = "exitcode", default)]
+    pub exitcode: Option<i64>,
+    /// Plain text on the API face (already decoded — never base64 here).
+    #[serde(rename = "out-data", default)]
+    pub out_data: Option<String>,
+    #[serde(rename = "out-err", default)]
+    pub out_err: Option<String>,
+}
+
+impl ExecStatus {
+    pub fn is_exited(&self) -> bool {
+        self.exited.is_true()
+    }
+}
+
+/// PVE reports booleans as 0/1 numbers in several QGA responses; accept
+/// the numeric form (the wire truth) and the bool form (future-proof)
+/// in one field.
+#[derive(Debug, Clone, Copy, Deserialize)]
+pub struct BoolOrNumber(#[serde(deserialize_with = "de_bool_or_number")] bool);
+
+impl BoolOrNumber {
+    pub fn is_true(&self) -> bool {
+        self.0
+    }
+}
+
+fn de_bool_or_number<'de, D>(deserializer: D) -> Result<bool, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    struct V;
+    impl serde::de::Visitor<'_> for V {
+        type Value = bool;
+        fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+            f.write_str("bool or 0/1 number")
+        }
+        fn visit_bool<E: serde::de::Error>(self, v: bool) -> Result<bool, E> {
+            Ok(v)
+        }
+        fn visit_i64<E: serde::de::Error>(self, v: i64) -> Result<bool, E> {
+            Ok(v != 0)
+        }
+        fn visit_u64<E: serde::de::Error>(self, v: u64) -> Result<bool, E> {
+            Ok(v != 0)
+        }
+    }
+    deserializer.deserialize_any(V)
+}
+
 /// One snapshot row (post `current` filtering).
 #[derive(Debug, Clone, Deserialize)]
 pub struct SnapshotEntry {
@@ -307,7 +374,7 @@ impl PveClient {
         guest: &GuestRef,
         command: &str,
         args: &[&str],
-    ) -> Result<Option<serde_json::Value>, ApiError> {
+    ) -> Result<Option<ExecStart>, ApiError> {
         if command.len() + args.iter().map(|a| a.len()).sum::<usize>() > 2800 {
             return Err(ApiError::Status {
                 status: 413,
@@ -327,18 +394,24 @@ impl PveClient {
         self.post_form(&path, &fields)
     }
 
-    /// Poll a guest exec by its pid; returns the exec-status object.
-    /// PVE 9.2 measured: `exited` is a NUMBER (1/0), and `out-data` /
-    /// `out-err` are plain text on the API face (the QGA base64 is
-    /// decoded server-side). The result is one-shot — consumed by the
-    /// first read; later polls answer "PID does not exist".
+    /// Poll a guest exec by its pid; returns the typed exec-status.
+    /// Contract (PVE 9.2 measured, see `ExecStatus`): `exited` is a
+    /// NUMBER, `out-data`/`out-err` are plain text, and the record is
+    /// one-shot — consumed by the first read; later polls answer
+    /// "PID does not exist".
     pub fn agent_exec_status(
         &mut self,
         guest: &GuestRef,
         pid: u64,
-    ) -> Result<serde_json::Value, ApiError> {
+    ) -> Result<ExecStatus, ApiError> {
         let path = format!("/{}/agent/exec-status?pid={}", guest.api_path(), pid);
-        Ok(self.get_json(&path)?.unwrap_or(serde_json::Value::Null))
+        let raw: serde_json::Value = self.get_json(&path)?.unwrap_or(serde_json::Value::Null);
+        serde_json::from_value(raw).map_err(|e| {
+            ApiError::Parse(
+                "/agent/exec-status".to_string(),
+                format!("exec-status shape mismatch: {e}"),
+            )
+        })
     }
 
     /// Update guest config (PUT config with provided key=value fields).
@@ -635,6 +708,39 @@ impl std::str::FromStr for PowerAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Boundary decode against REAL cluster samples (PVE 9.2, guest 106,
+    /// captured 2026-11-29). The `exited` field is a NUMBER on the wire and
+    /// out-data is PLAIN TEXT — the type contract under test. These are the
+    /// regression tests for the vm_agent_exec always-inconclusive bug: a
+    /// bool-only decoder fails the finished sample, a base64 decoder fails
+    /// the plain text.
+    #[test]
+    fn exec_status_decodes_real_finished_sample() {
+        let envelope: serde_json::Value =
+            serde_json::from_str(test_support::AGENT_EXEC_STATUS_FINISHED).unwrap();
+        let st: ExecStatus = serde_json::from_value(envelope["data"].clone()).unwrap();
+        assert!(st.is_exited(), "numeric exited=1 must read as exited");
+        assert_eq!(st.exitcode, Some(0));
+        assert_eq!(st.out_data.as_deref(), Some("contract-sample\n"));
+        assert!(st.out_err.is_none() || st.out_err.as_deref().is_some_and(str::is_empty));
+    }
+
+    #[test]
+    fn exec_status_decodes_real_running_sample() {
+        let envelope: serde_json::Value =
+            serde_json::from_str(test_support::AGENT_EXEC_STATUS_RUNNING).unwrap();
+        let st: ExecStatus = serde_json::from_value(envelope["data"].clone()).unwrap();
+        assert!(!st.is_exited(), "numeric exited=0 must read as running");
+        assert_eq!(st.exitcode, None);
+    }
+
+    #[test]
+    fn exec_status_accepts_bool_form_too() {
+        let raw = r#"{"exited": true, "exitcode": 0, "out-data": "x"}"#;
+        let st: ExecStatus = serde_json::from_str(raw).unwrap();
+        assert!(st.is_exited());
+    }
 
     #[test]
     fn guest_summary_parses_cluster_resources_row() {
