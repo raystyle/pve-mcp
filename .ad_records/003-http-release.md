@@ -1,7 +1,7 @@
 # ADR-003 | HTTP 传输 + v0.2.0 改进积攒
 
 - 日期：2026-11-28
-- 状态：实施中
+- 状态：已完成（v0.2.0 于 2026-11-29 封版）
 
 ## 需求
 
@@ -23,7 +23,7 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 | 2 结构对齐 | ✅ 交付 | stdio/http 两入口 ensure_daemon 先行 |
 | 3 token ACL | ✅ 交付 | pvebot-ro@pve!mcp2 授 / 根；坑进 rust-dev.md 战史表 + toml 注释 |
 | 4 README/描述 | ✅ 交付 | 安装/token/MCP 接入/CLI 全链指南；仓库描述已设 |
-| 5 v0.2.0 封版 | 🔲 积攒中 | 触发条件：HTTP 使用反馈 + 改进批成型 |
+| 5 v0.2.0 封版 | ✅ 完成 | tag v0.2.0（2026-11-29）：四候选全清 + CHANGELOG 定版 + 版本号 bump；触发条件"改进批成型"达成 |
 
 ## 积攒清单（v0.2.0 候选，随用随记）
 
@@ -33,6 +33,9 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 | ACL 静默空的读面上报改进（403 与空列表区分） | token ACL 坑 | ✅ 2026-11-29 交付（实判定：403 本就 Err 上报；事故是 PVE 数据面 200+空数组——vm_list 空结果带 ACL hint 点名 PVEAuditor / 根修复；get_json 文档注释勘误；测试红绿配套） |
 | HTTP 传输认证（当前 127.0.0.1 无鉴权，绑定非回环需加） | NANDI 先例 | ✅ 2026-11-29 交付（`[server].http_token` Bearer 门：route_layer 只罩 /mcp（chroma 判例）、401+WWW-Authenticate、token 在门前验证不落工具错误；非回环绑定无 token 启动期 fail-closed；config 校验 + http_auth_test 2 项（401/错/对 token + 拒启）红绿配套） |
 | CHANGELOG.md（Keep a Changelog 形态，v0.1.0 + v0.2.0 双节） | 发布规范 | ✅ 2026-11-29 交付（Unreleased + 0.1.0 双节，compare 链接） |
+| （封版附加）Unix 冷启动死锁修复 | 三平台 CI 矩阵抓获 | ✅ spawn_daemon_detached unix 分支 status() 等永不退出的 daemon → spawn()+drop 真分离 |
+| （封版附加）tool-surface-parity lint + system-graph | loop × graph 轮 | ✅ lint 第 11 项 + graph 进 just ci |
+| （封版附加）daemon status 虚报 tools 数 | 封版终验 | ✅ 移除硬编码 17（权威面是 MCP tools/list） |
 
 ## 最终产物
 
@@ -46,4 +49,4 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 
 ## 是否满足需求
 
-（v0.2.0 封版时回填）
+**满足**（2026-11-29 判定）：HTTP 传输 + 结构对齐 + token ACL + README 四子需求全交付；v0.2.0 积攒四候选全清（写面测试 81 绿、ACL 上报、HTTP 认证、CHANGELOG），封版附加三件（Unix 死锁修复、parity lint、tools 数勘误）；三平台 CI 矩阵全绿后才打 tag。封版过程本身验证了"积攒后批量封版"节奏：两个真产品 bug（Unix 死锁、WMI 黑窗回归面）由覆盖套件与三平台矩阵抓获。

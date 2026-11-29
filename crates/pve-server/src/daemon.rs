@@ -419,7 +419,6 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
         "status" => Ok(json!({
             "version": env!("CARGO_PKG_VERSION"),
             "pid": std::process::id(),
-            "tools": 17,
         })),
         "ping" => Ok(json!({"pong": true})),
         // Read-tool dispatch: lock the shared client, run the typed query,

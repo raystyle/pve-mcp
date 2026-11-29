@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-29
+
 ### Added
 
 - **Streamable HTTP MCP 传输**（`pve-mcp http`，`/mcp` 端点）：stdio 之外的第二个 MCP 传输；stdio/HTTP 两入口均 `ensure_daemon` 先行，冷启动不落在 MCP initialize 内
@@ -11,12 +13,14 @@
 - **loop × graph 开发体系闭环**：`tools/system-graph.mjs`（体系依赖图 health/deps）、ADR 方向决定 Stop hook、会话增量归档与意图轨迹分析工具、`just ci` 检查门新增 graph 面
 - **system-lint 新检查：tool-surface-parity**（`mcp.rs` 注册工具 ↔ README 工具表集合相等）
 - **写面 dispatch 集成测试 8→17**：vm_power 幂等跳过/confirm 门/403 上报、snapshot 创建 dry-run→执行/回滚/删除端点/点段注入墙、backup 列表/dry-run、firewall action_rule→action 映射、vm_delete 运行中拒绝
+- **HTTP 传输 Bearer 认证**：`[server].http_token` 设置后 `/mcp` 要求 `Authorization: Bearer <token>`；绑定非回环地址无 token 启动期拒绝（fail-closed）；`pve-mcp http --port-file <path>` 原子发布实际绑定端口
 
 ### Fixed
 
 - **WMI 冷启动黑窗**：`Win32_Process.Create` 未类型化的启动信息被静默丢弃 → 全部走 serde 结构体 + typed API（DETACHED_PROCESS 真正生效）
+- **Unix 冷启动死锁**：daemon 分离 spawn 用 `status()` 等待永不退出的子进程 → `ensure_daemon` 永不返回（Linux/macOS 所有入口冷启动卡死；三平台 CI 矩阵抓获）
 - **`vm_agent_exec` 对受保护客户机软网关化**：保留 tier/vmid 检查，受保护成员改要求 `confirm=true`（原为硬拒绝）
-- **token ACL 静默空**：403/401 错误消息改为可操作修复路径（点名 PVEAuditor + Propagate）
+- **token ACL 静默空**：403/401 错误消息改为可操作修复路径（点名 PVEAuditor + Propagate）；空 `vm_list` 结果带 ACL 提示（PVE 数据面 200+空数组与真空集群不可区分）
 
 ## [0.1.0] — 2026-11-28
 
@@ -34,5 +38,6 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/raystyle/pve-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/raystyle/pve-mcp/releases/tag/v0.1.0

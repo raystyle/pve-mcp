@@ -124,7 +124,7 @@ fn daemon_starts_admin_roundtrip_and_stops() -> Result<()> {
 
     let status = admin_request(port, "status")?;
     assert_eq!(status["error"], serde_json::Value::Null);
-    assert_eq!(status["result"]["version"], "0.1.0");
+    assert_eq!(status["result"]["version"], env!("CARGO_PKG_VERSION"));
     assert!(status["result"]["pid"].as_u64().is_some());
 
     let ping = admin_request(port, "ping")?;
@@ -163,7 +163,7 @@ fn lock_rejects_second_daemon_while_first_alive() -> Result<()> {
     // First daemon still healthy afterwards.
     let port = wait_ready(&env, Duration::from_secs(5))?;
     let status = admin_request(port, "status")?;
-    assert_eq!(status["result"]["version"], "0.1.0");
+    assert_eq!(status["result"]["version"], env!("CARGO_PKG_VERSION"));
 
     admin_request(port, "stop")?;
     wait_stopped(&env, Duration::from_secs(10))?;
@@ -196,7 +196,7 @@ fn stale_lock_with_zombie_pid_is_taken_over() -> Result<()> {
     let mut child = spawn_daemon(&env)?;
     let port = wait_ready(&env, Duration::from_secs(15)).context("takeover failed")?;
     let status = admin_request(port, "status")?;
-    assert_eq!(status["result"]["version"], "0.1.0");
+    assert_eq!(status["result"]["version"], env!("CARGO_PKG_VERSION"));
     admin_request(port, "stop")?;
     wait_stopped(&env, Duration::from_secs(10))?;
     let _ = child.kill();
