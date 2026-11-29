@@ -331,7 +331,11 @@ fn spawn_daemon_detached(config_path: Option<&Path>) -> Result<()> {
                 });
             }
         }
-        command.status().context("spawning detached daemon")?;
+        // spawn, not status(): status() blocks until the child exits, and
+        // the daemon never exits — ensure_daemon would never return (the
+        // Windows WMI path is async for the same reason). The setsid child
+        // outlives this process; dropping the handle detaches it.
+        drop(command.spawn().context("spawning detached daemon")?);
         Ok(())
     }
 }
