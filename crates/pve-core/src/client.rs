@@ -33,7 +33,7 @@ pub enum ApiError {
     },
     #[error("unauthorized for {method} {path} (check the token id and secret)")]
     Unauthorized { method: &'static str, path: String },
-    #[error("forbidden for {method} {path} — the token is valid but lacks privilege (PVEAuditor on /vms + /nodes covers the read surface; Datacenter -> Permissions -> the token, Propagate on)")]
+    #[error("forbidden for {method} {path} — the token is valid but lacks privilege. Read surface: PVEAuditor on / (root, Propagate on). QGA exec endpoints additionally require VM.GuestAgent.Unrestricted on the guest (/vms/<vmid>)")]
     Forbidden { method: &'static str, path: String },
     #[error("login requires two-factor authentication")]
     TfaRequired,

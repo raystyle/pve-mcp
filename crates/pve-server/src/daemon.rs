@@ -1163,9 +1163,20 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                                 }
                                 Err(e) => return Err(e.to_string()),
                             };
-                            let exited =
-                                st.get("exited").and_then(|e| e.as_bool()).unwrap_or(false);
+                            // PVE 9.2 measured: "exited" arrives as a NUMBER
+                            // (1/0), not a bool — as_bool() alone reads it
+                            // as not-exited forever. Accept both forms.
+                            // The result is one-shot (consumed by this very
+                            // read): misreading it burns the record.
+                            let exited = st
+                                .get("exited")
+                                .map(|v| v.as_bool().unwrap_or(v.as_i64().unwrap_or(0) != 0))
+                                .unwrap_or(false);
                             if exited {
+                                // out-data/out-err are PLAIN TEXT here (the
+                                // API face decodes the QGA base64 before
+                                // answering — pvesh/API parity pit M021);
+                                // pass through verbatim.
                                 return Ok(json!({
                                     "vmid": vmid.get(),
                                     "pid": pid,

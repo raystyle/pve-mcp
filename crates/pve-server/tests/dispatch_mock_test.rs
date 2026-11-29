@@ -27,6 +27,9 @@ struct MockState {
     snapshot_list: Value,
     /// Every mutating request the mock saw: ("METHOD /path", body-or-query).
     writes: Vec<(String, String)>,
+    /// QGA exec simulation: pid counter + per-pid poll count.
+    next_exec_pid: u64,
+    exec_polls: std::collections::HashMap<u64, u32>,
 }
 
 fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
@@ -136,6 +139,54 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
             {"volid": "local:backup/vzdump-lxc-140-2026_11_28-10_00_00.tar.zst", "vmid": 140, "size": 123456789u64}
         ] }))
     }
+    /// QGA exec lifecycle (measured on PVE 9.2): exec-start returns a pid;
+    /// exec-status answers `{"exited": 0}` (NUMBER, not bool) while running,
+    /// `{"exited": 1, "exitcode": 0, "out-data": "..."}` once done. The
+    /// result is CONSUMED BY FIRST READ — later polls answer "PID ... does
+    /// not exist" as a 5xx with that text in the body.
+    async fn agent_exec_start(
+        State(st): State<Arc<std::sync::Mutex<MockState>>>,
+    ) -> axum::Json<Value> {
+        let mut st = st.lock().unwrap();
+        st.next_exec_pid += 1;
+        axum::Json(json!({ "data": { "pid": st.next_exec_pid } }))
+    }
+    async fn agent_exec_status(
+        State(st): State<Arc<std::sync::Mutex<MockState>>>,
+        axum::extract::Query(q): axum::extract::Query<std::collections::HashMap<String, String>>,
+    ) -> Result<axum::Json<Value>, (StatusCode, axum::Json<Value>)> {
+        let pid = q
+            .get("pid")
+            .and_then(|p| p.parse::<u64>().ok())
+            .unwrap_or(0);
+        let mut st = st.lock().unwrap();
+        if pid == 0 {
+            return Ok(axum::Json(json!({ "data": { "exited": 0 } })));
+        }
+        // Simulate a fast exec: the FIRST poll already sees the finished
+        // result; from the SECOND poll the record is gone (consumed by the
+        // first read, exactly like real QGA).
+        let polls = st
+            .exec_polls
+            .entry(pid)
+            .and_modify(|n| *n += 1)
+            .or_insert(1);
+        if *polls == 1 {
+            // out-data is PLAIN TEXT on the API face (PVE 9.2 measured —
+            // the API layer decodes the QGA base64 before answering).
+            Ok(axum::Json(json!({ "data": {
+                "exited": 1,
+                "exitcode": 0,
+                "out-data": "ok\n",
+                "out-err": "",
+            } })))
+        } else {
+            Err((
+                StatusCode::BAD_GATEWAY,
+                axum::Json(json!({"errors": {"pid": "Agent error: PID does not exist"}})),
+            ))
+        }
+    }
 
     axum::Router::new()
         .route("/api2/json/version", get(version))
@@ -153,6 +204,14 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
         .route(
             "/api2/json/nodes/{node}/{ty}/{vmid}/agent/get-osinfo",
             get(agent_osinfo),
+        )
+        .route(
+            "/api2/json/nodes/{node}/{ty}/{vmid}/agent/exec",
+            axum::routing::post(agent_exec_start),
+        )
+        .route(
+            "/api2/json/nodes/{node}/{ty}/{vmid}/agent/exec-status",
+            get(agent_exec_status),
         )
         .route("/api2/json/cluster/nextid", get(nextid))
         .route(
@@ -226,6 +285,8 @@ fn spawn_mock_pve() -> Result<MockPve> {
             {"name": "pre-clone", "description": "test", "snaptime": 1700000000i64, "vmstate": null},
         ]),
         writes: Vec::new(),
+        next_exec_pid: 0,
+        exec_polls: std::collections::HashMap::new(),
     }));
     let (tx, rx) = mpsc::channel();
     let state_in_thread = Arc::clone(&state);
@@ -947,6 +1008,38 @@ fn vm_delete_dry_run_then_refuses_running() -> Result<()> {
         "refused delete must send no write: {:?}",
         mock.recorded_writes()
     );
+
+    stop_daemon(port);
+    let _ = child.kill();
+    Ok(())
+}
+
+#[test]
+fn vm_agent_exec_reads_numeric_exited_result() -> Result<()> {
+    let mock = spawn_mock_pve()?;
+    let env = setup_env(mock.addr.port())?;
+    let mut child = spawn_daemon(&env)?;
+    let port = wait_ready(&env, Duration::from_secs(15))?;
+
+    // PVE 9.2 measured: exec-status answers "exited": 1 as a NUMBER, and
+    // the result is consumed by the first read (later polls 5xx with "PID
+    // does not exist"). as_bool() on the number is always false, so the
+    // arm consumed its own result blind and reported inconclusive — this
+    // test is the regression for that.
+    let reply = admin(
+        port,
+        "vm_agent_exec",
+        json!({"vmid": 102, "command": "true", "confirm": true}),
+    )?;
+    let result = &reply["result"];
+    let inconclusive = result["inconclusive"].as_bool().unwrap_or(false);
+    assert!(
+        !inconclusive,
+        "numeric exited=1 must be read as exited (got: {result})"
+    );
+    assert_eq!(result["exitcode"], 0);
+    // out-data passes through verbatim (plain text on the API face).
+    assert_eq!(result["out"], "ok\n");
 
     stop_daemon(port);
     let _ = child.kill();
