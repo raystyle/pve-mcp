@@ -327,8 +327,11 @@ impl PveClient {
         self.post_form(&path, &fields)
     }
 
-    /// Poll a guest exec by its pid; returns the exec-status object
-    /// (exited, exitcode, out-data/out-err as base64).
+    /// Poll a guest exec by its pid; returns the exec-status object.
+    /// PVE 9.2 measured: `exited` is a NUMBER (1/0), and `out-data` /
+    /// `out-err` are plain text on the API face (the QGA base64 is
+    /// decoded server-side). The result is one-shot — consumed by the
+    /// first read; later polls answer "PID does not exist".
     pub fn agent_exec_status(
         &mut self,
         guest: &GuestRef,
