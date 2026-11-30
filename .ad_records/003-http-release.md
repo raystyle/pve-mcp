@@ -56,3 +56,10 @@ v0.1.0 封版后进入改进积攒期：不再逐项立即封版，功能与修�
 - **需求**（用户指令）："review 下还有类似 bug 么" → 同族排查收敛后用户裁定根因为"API 业务契约、品牌契约问题没有做好" → 自省轮三层吸收（ExecStatus 类型边界 / 真实样本钉 mock / clippy 封 as_bool）→ "测试完备后就封新版，本机安装更新"
 - **交付**：vm_agent_exec inconclusive 修复（数字 exited + 明文 out-data）、类型化边界 + 样本重放 mock + as_bool 封禁、403 消息点名 GuestAgent.Unrestricted；85 测试 / 11 lint / CI 三平台绿
 - **产物**：v0.2.1 tag + release 资产；本机 `pve-mcp update`；战史坑表 +2 行（QGA 三形态坑、clippy cache 陷阱）
+
+## 追加：v0.2.2 封版（2026-11-30）
+
+- **需求**（用户指令）："看看业界先例如何更新" → 先例研究（rustup/self_update/pixi，`.research/install-update/`）→ Tier 2 裁定"2"：update 改 release 工件自更新；t4b 需求 vm agent-exec 动词；"封"
+- **交付**：release 自更新（sha256 校验 + 成对回滚 + 版本回读断言）、`--from` 本地模式、pve-cli `vm agent-exec` 动词、双面 `--version`；顺带发现 release.yml pve-cli 分支死代码（tarball 单二进制 = rustup 形态）
+- **验收**：四平台覆盖轮（win / mac / linux×2，lan-linux 顶替失联 lan-ubuntu 后 lan-ubuntu 复活补跑）85 测试 / 11 lint / 0 STALE 全绿；release 模式红路径（v0.2.1 pve-cli 无 --version → 拒装回滚）实测
+- **产物**：v0.2.2 tag + release 资产

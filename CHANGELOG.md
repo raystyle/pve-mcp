@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.2] — 2026-11-30
+
+### Added
+
+- **release 工件自更新**：`pve-mcp update` 默认下载最新 GitHub release（sha256 校验通过才安装，失败自动回滚到旧对）——更新源是发布工件而非本地构建，结构上杜绝旧字节安装（rustup 同构）；`update --from <path>` 保留本地开发模式
+- **`pve-cli vm agent-exec` 动词**：QGA exec 从 CLI 可用（CLI↔MCP 1:1 补漏）；dry-run 默认、`--confirm` 执行、`--no-wait` 返回 pid、`--args` 空格分词
+- **`--version` 旗标**：pve-mcp 与 pve-cli 双面；update 安装后版本回读断言成对一致
+
+### Changed
+
+- **成对交换回滚**（self_update MoveAll 形态）：双文件先备份再提交，任一环节失败逆序恢复原对——安装位永不留半新半旧/缺一状态
+
 ## [0.2.1] — 2026-11-29
 
 ### Fixed
@@ -50,7 +62,8 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/raystyle/pve-mcp/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/raystyle/pve-mcp/releases/tag/v0.1.0
