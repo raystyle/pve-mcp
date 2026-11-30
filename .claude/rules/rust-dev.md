@@ -115,6 +115,7 @@ paths:
 | pvesh CLI 与 API 面返回语义不同（已解码/未解码） | QGA/lxc 工具走 API 面，不走 pvesh 转发（M021） |
 | **token ACL 授在 /nodes+/vms 时 /cluster/resources 返回空**（403→读面按 None 处理，清单静默 0 行） | PVEAuditor 授在 / 根；或读面代码对"空列表"与"403 无权"区分上报 |
 | **QGA `/agent/*` 写端点（exec/exec-status）要 `VM.GuestAgent.Unrestricted`**（PVEAuditor 只够 osinfo/interfaces 读面） | 403 消息点名该权限；密码/root 通道不受此限 |
+| **PVE token privsep=1：权限 = 用户 ACL ∩ token ACL**（token 单独授权不生效，用户侧也要授） | `pveum acl modify <path> --users <user> --roles R` 与 `--tokens <user!token> --roles R` **两侧同授**；排查法：`grep acl: /etc/pve/user.cfg` 看两行都在 |
 | **QGA `exec-status` 的 `exited` 是数字（1/0）不是布尔**；且结果**首读即毁**（首读后报 "PID does not exist"） | `as_bool()` 恒 false → 自己吞掉结果后盲目重试 → inconclusive。数字/布尔双形态解析 |
 | **QGA `exec-status` 的 `out-data`/`out-err` 在 API 面是明文**（QGA 的 base64 已被 PVE 解码） | 原样透传；再解码 = 双重解码失败 → null（M021 pvesh/API 语义差同族） |
 | **WMI 嵌入式参数经 untyped `put_property(Variant::Object)` 静默丢弃**（ReturnValue=0 但内容没到 WMI——黑窗 bug 定论） | WMI 调用一律走 typed API：serde 结构体 + `exec_class_method::<T,_>`（herdr-runtime windows.rs 形态）；wmi ≥0.18 |

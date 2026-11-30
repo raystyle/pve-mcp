@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- `storage_list` 空结果带 ACL hint（与 vm_list 同族的静默空——远程 token 验收时抓获）
+
 ## [0.2.3] — 2026-11-30
 
 ### Added
