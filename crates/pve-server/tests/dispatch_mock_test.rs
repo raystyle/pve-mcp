@@ -197,6 +197,16 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
         .route("/api2/json/version", get(version))
         .route("/api2/json/nodes", get(nodes_list))
         .route("/api2/json/cluster/resources", get(resources))
+        // Storage faces default to EMPTY (the test asserts the empty-list
+        // hint path; PVE answers 200 + [] here, never 404).
+        .route(
+            "/api2/json/storage",
+            get(|| async { axum::Json(json!({ "data": [] })) }),
+        )
+        .route(
+            "/api2/json/nodes/{node}/storage",
+            get(|| async { axum::Json(json!({ "data": [] })) }),
+        )
         .route(
             "/api2/json/nodes/{node}/{ty}/{vmid}/status/current",
             get(guest_current),
@@ -524,6 +534,30 @@ fn vm_list_empty_result_carries_acl_hint() -> Result<()> {
     assert!(
         hint.contains("PVEAuditor") && hint.contains("/ root"),
         "empty vm_list must carry the ACL hint: {hint}"
+    );
+
+    stop_daemon(port);
+    let _ = child.kill();
+    Ok(())
+}
+
+#[test]
+fn storage_list_empty_result_carries_acl_hint() -> Result<()> {
+    let mock = spawn_mock_pve()?;
+    let env = setup_env(mock.addr.port())?;
+    let mut child = spawn_daemon(&env)?;
+    let port = wait_ready(&env, Duration::from_secs(15))?;
+
+    // Same family as vm_list's silent-empty: PVEAuditor outside the storage
+    // paths answers 200 with an empty list. The remote-mode acceptance run
+    // surfaced it (storage_list looked like "no storages").
+    let reply = admin(port, "storage_list", json!({}))?;
+    let result = &reply["result"];
+    assert_eq!(result["count"], 0, "mock defines no storages");
+    let hint = result["hint"].as_str().unwrap_or_default();
+    assert!(
+        hint.contains("PVEAuditor"),
+        "empty storage_list must carry the ACL hint: {hint}"
     );
 
     stop_daemon(port);

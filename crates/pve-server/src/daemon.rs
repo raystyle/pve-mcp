@@ -613,7 +613,16 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                     "used_gb": usage.as_ref().and_then(|u| u.used.map(|b| b / 1024 / 1024 / 1024)),
                 }));
             }
-            Ok(json!({"count": rows.len(), "storages": rows}))
+            let mut reply = json!({"count": rows.len(), "storages": rows});
+            if reply["count"].as_u64() == Some(0) {
+                // Same family as the vm_list silent-empty: PVEAuditor on a
+                // path not covering /storage (or /nodes/{n}/storage) gets
+                // HTTP 200 with an empty list, not a 403. Name the pit.
+                reply["hint"] = json!(
+                    "empty result — the token likely lacks Datastore.Audit/View on the storage paths (PVEAuditor on / root, Propagate on, covers them); the cluster does have storages"
+                );
+            }
+            Ok(reply)
         }),
         "task_status" => run_tool(state, |client| {
             let upid_raw = params
