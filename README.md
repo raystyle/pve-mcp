@@ -122,6 +122,40 @@ pve-cli 动词 ─────────┤→ daemon（单实例，typestate 
 - daemon 冷启动：探测-拉起-等就绪；锁文件单实例互斥 + 僵尸接管
 - 三消费形态：MCP stdio / CLI 动词 / daemon 管理面
 
+## 两种部署标杆
+
+| | **本地模式** | **远程模式（Docker）** |
+| --- | --- | --- |
+| 客户端占用 | stdio 桥 + daemon + CLI 常驻本机 | **本机零安装零进程** |
+| Host 接入 | 项目级 `.mcp.json`（stdio） | 一个 URL：`http://<host>:8766/mcp` + Bearer token |
+| 部署 | `pve-mcp install` | `docker compose up -d`（lan-linux 等常驻 Docker 宿主） |
+| 安全 | daemon 只听回环 | Bearer 门（fail-closed：非回环绑定必须 `http_token`）；`/healthz` 探针面免 token |
+| 适用 | 开发机日常、单用户 | 团队/多机共享、不想在本机养进程 |
+
+远程模式部署（Docker 宿主上）：
+
+```bash
+git clone https://github.com/raystyle/pve-mcp && cd pve-mcp
+cp compose.example.yaml compose.yaml
+cp pve-mcp-container.toml.example pve-mcp-container.toml   # 填 token 两个值
+docker compose up -d
+docker inspect --format '{{.State.Health.Status}}' pve-mcp # healthy 即就绪
+```
+
+Host 端（Claude Code 项目级）：
+
+```json
+{
+  "mcpServers": {
+    "pve-mcp": {
+      "type": "http",
+      "url": "http://<docker-host>:8766/mcp",
+      "headers": { "Authorization": "Bearer <http_token>" }
+    }
+  }
+}
+```
+
 ## 开发
 
 ```bash
