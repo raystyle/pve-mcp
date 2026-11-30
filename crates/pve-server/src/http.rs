@@ -31,7 +31,12 @@ pub async fn serve(
             ))
         },
         LocalSessionManager::default().into(),
-        StreamableHttpServerConfig::default(),
+        // Remote mode serves container/LAN deployments addressed by bare
+        // IPs (http://192.168.x.x:8766/mcp): the SDK's default allowed-host
+        // check rejects non-registered hosts ("Forbidden: Host header is
+        // not allowed"). DNS-rebinding protection is the bearer gate's
+        // job here, not host allowlisting (chroma precedent).
+        StreamableHttpServerConfig::default().disable_allowed_hosts(),
     );
     // Liveness probe for container orchestrators (Docker HEALTHCHECK,
     // compose): answers 200 while the HTTP bridge is serving. Stays
