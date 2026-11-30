@@ -25,7 +25,11 @@ FROM debian:trixie-slim AS runtime
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --home /nonexistent --shell /usr/sbin/nologin pve-mcp
+    && useradd --system --home /nonexistent --shell /usr/sbin/nologin pve-mcp \
+    # The daemon writes its lock + port files to PVE_MCP_HOME=/data: a
+    # named volume inherits this dir's ownership on first mount, so the
+    # non-root user must own it in the image.
+    && mkdir /data && chown pve-mcp /data
 COPY --from=build /app/target/release/pve-mcp /usr/local/bin/pve-mcp
 USER pve-mcp
 ENV PVE_MCP_HOME=/data \
