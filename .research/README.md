@@ -23,6 +23,7 @@
 | [peer-round](peer-round/) | 三平台联动验证（lan-mac/lan-ubuntu 常驻 peer） | ADR-002 |
 | [final-verification](final-verification/) | 17/17 工具终验 + 三平台全绿（9f4432c） | ADR-001 |
 | [install-update](install-update/) | 业界 CLI 自更新先例（rustup/self_update/pixi）：旧源覆盖、成对替换、版本回读 | — |
+| [peer-projects](peer-projects/) | 四仓（pve-mcp/vuln-db/mcp2cli/quake-mcp）形态互学与吸收裁定 | ADR-004 |
 
 ## 与 plan / ADR 的分工对齐
 
