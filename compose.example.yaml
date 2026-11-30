@@ -1,0 +1,27 @@
+# Remote-mode pve-mcp: one container, no local client install.
+# Hosts connect with the URL http://<host>:8766/mcp + Bearer token.
+#
+#   cp compose.example.yaml compose.yaml   # then edit token + host
+#   docker compose up -d
+services:
+  pve-mcp:
+    build: .
+    image: pve-mcp:latest
+    container_name: pve-mcp
+    restart: unless-stopped
+    ports:
+      - "8766:8766"
+    volumes:
+      # Connection config (token secret for the PVE cluster, bearer token
+      # for /mcp): never baked into the image.
+      - ./pve-mcp-container.toml:/etc/pve-mcp/pve-mcp.toml:ro
+      - pve-mcp-data:/data
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/pve-mcp", "http-probe"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+volumes:
+  pve-mcp-data:

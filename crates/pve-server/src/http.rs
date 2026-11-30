@@ -33,7 +33,12 @@ pub async fn serve(
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
-    let mut router = axum::Router::new().nest_service("/mcp", service);
+    let mut router = axum::Router::new()
+        .nest_service("/mcp", service)
+        // Liveness probe for container orchestrators (Docker HEALTHCHECK,
+        // compose): answers 200 while the HTTP bridge is serving. Stays
+        // OUTSIDE the bearer gate — a health probe must not need a token.
+        .route("/healthz", axum::routing::get(healthz));
     if let Some(token) = token {
         router = router.route_layer(middleware::from_fn_with_state(token, bearer_gate));
     }
@@ -53,6 +58,15 @@ pub async fn serve(
         })
         .await?;
     Ok(())
+}
+
+/// Liveness answer: version + pid, no secrets.
+async fn healthz() -> axum::Json<serde_json::Value> {
+    axum::Json(serde_json::json!({
+        "ok": true,
+        "version": env!("CARGO_PKG_VERSION"),
+        "pid": std::process::id(),
+    }))
 }
 
 /// Bearer gate: `Authorization: Bearer <token>` must match exactly. A

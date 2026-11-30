@@ -56,6 +56,11 @@ enum Command {
     Mcp,
     /// MCP over streamable HTTP (served by the daemon).
     Http,
+    /// Container liveness probe: GET /healthz on the configured bind, exit 0
+    /// when it answers 200 (used by the Docker HEALTHCHECK — curl in the
+    /// image would cost a full package layer for one flag).
+    #[command(name = "http-probe")]
+    HttpProbe,
     /// Daemon and PVE connection status (starts the daemon if needed).
     Status,
     /// Stop the running daemon.
@@ -279,6 +284,7 @@ async fn main() -> Result<()> {
             daemon::ensure_daemon(cli.config.as_deref())?;
             http::serve(cli.config, cli.http_port_file).await
         }
+        Command::HttpProbe => run_http_probe(),
         Command::Install { dir } => {
             run_install(dir, false, UpdateSource::Local(std::env::current_exe()?)).await
         }
@@ -295,6 +301,24 @@ async fn main() -> Result<()> {
 // ---------------------------------------------------------------------------
 // pve-cli verb runner
 // ---------------------------------------------------------------------------
+
+/// Liveness probe against the configured http_bind: 200 -> exit 0.
+fn run_http_probe() -> Result<()> {
+    let config = pve_core::config::Config::load(None)?;
+    let bind = config.server.http_bind.clone();
+    let url = format!("http://{bind}/healthz");
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(2))
+        .build();
+    match agent.get(&url).call() {
+        Ok(r) if r.status() == 200 => {
+            println!("healthy");
+            Ok(())
+        }
+        Ok(r) => bail!("healthz answered {}", r.status()),
+        Err(e) => bail!("healthz unreachable at {url}: {e}"),
+    }
+}
 
 async fn run_status(config: Option<PathBuf>) -> Result<()> {
     daemon::ensure_daemon(config.as_deref())?;

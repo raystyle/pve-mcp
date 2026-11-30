@@ -1,0 +1,12 @@
+target
+.git
+.claude
+.research
+.review
+.reference
+node_modules
+*.md
+!README.md
+Dockerfile
+compose*.yaml
+pve-mcp.toml

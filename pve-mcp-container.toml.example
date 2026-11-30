@@ -1,0 +1,18 @@
+# 容器版 pve-mcp 配置示例（远程模式）。复制为 pve-mcp-container.toml，
+# 与 compose.example.yaml 的挂载路径对应；secret 绝不进 git/镜像。
+# 容器内 PVE_MCP_HOME=/data（端口文件等运行时状态），本文件挂载为只读。
+
+[pve]
+host = "192.168.88.88"
+port = 8006
+verify_ssl = false
+token_id = "pvebot-ro@pve"
+token_value = "<token secret>"
+
+[server]
+# 0.0.0.0 才能被容器外访问；容器外挂了 http_token 门，必须设置。
+http_bind = "0.0.0.0:8766"
+http_token = "<bearer token for MCP clients>"
+
+[security]
+protected_vmids = "106,114,140,141"
