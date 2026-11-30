@@ -25,7 +25,9 @@ pve-mcp.exe install
 ./pve-mcp install
 ```
 
-install 做三件事：复制 `pve-mcp`（MCP server）+ `pve-cli`（命令行）到用户目录、加 PATH（Windows 写注册表并广播；Unix 提示 export 行）、daemon 运行中则无伤停-换-启。升级用 `update`（同 install，覆盖式）。
+install 做三件事：复制 `pve-mcp`（MCP server）+ `pve-cli`（命令行）到用户目录、加 PATH（Windows 写注册表并广播；Unix 提示 export 行）、daemon 运行中则无伤停-换-启。
+
+**升级一条命令**：`pve-mcp update` 自动下载最新 release，sha256 校验通过才安装，并回读安装位版本断言一致（失败自动回滚到旧对，不留半新半旧）——更新源是发布工件而非本地构建，结构上不会装进旧字节。开发装自己构建的版本用 `pve-mcp update --from <path>`。
 
 ### 方式二：源码构建
 

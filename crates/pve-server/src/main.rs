@@ -69,12 +69,19 @@ enum Command {
         #[arg(long)]
         dir: Option<PathBuf>,
     },
-    /// Update: overwrite an existing install (same as install with force).
+    /// Update: overwrite an existing install. By default downloads the
+    /// latest GitHub release (sha256-verified) — the update source is the
+    /// published artifact, never a possibly-stale local build. `--from`
+    /// installs from a local binary instead (development mode).
     #[command(alias = "upgrade")]
     Update {
         /// Override the install directory (default: %LOCALAPPDATA%/pve-mcp).
         #[arg(long)]
         dir: Option<PathBuf>,
+        /// Install from this local binary (development mode) instead of
+        /// downloading the latest release.
+        #[arg(long)]
+        from: Option<PathBuf>,
     },
 }
 
@@ -82,7 +89,7 @@ enum Command {
 /// copies this binary under that name, and the exe stem is the dispatch
 /// key. Verbs mirror the MCP tools 1:1 over the daemon admin plane.
 #[derive(Parser)]
-#[command(name = "pve-cli", about = "pve-mcp CLI verbs (MCP tools 1:1)")]
+#[command(name = "pve-cli", version, about = "pve-mcp CLI verbs (MCP tools 1:1)")]
 struct PveCliArgs {
     /// Path to pve-mcp.toml.
     #[arg(long, global = true)]
@@ -272,8 +279,16 @@ async fn main() -> Result<()> {
             daemon::ensure_daemon(cli.config.as_deref())?;
             http::serve(cli.config, cli.http_port_file).await
         }
-        Command::Install { dir } => run_install(dir, false).await,
-        Command::Update { dir } => run_install(dir, true).await,
+        Command::Install { dir } => {
+            run_install(dir, false, UpdateSource::Local(std::env::current_exe()?)).await
+        }
+        Command::Update { dir, from } => {
+            let source = match from {
+                Some(path) => UpdateSource::Local(path),
+                None => UpdateSource::Release,
+            };
+            run_install(dir, true, source).await
+        }
     }
 }
 
@@ -615,9 +630,185 @@ fn install_dir_default() -> PathBuf {
 /// daemon is the same exe — stop it first, copy, restart it (config and
 /// port dir are untouched, so the restart is invisible to connected
 /// stdio bridges beyond a one-off reconnect).
-async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
+/// Where the bytes for an install/update come from. The release variant is
+/// the default for `update`: the published artifact is the truth of what
+/// shipped, and a possibly-stale local build can never masquerade as one
+/// (the half-old/half-new incident; rustup precedent — new bytes come from
+/// the downloaded release artifact, never from current_exe).
+enum UpdateSource {
+    /// Local binary, copied to both install names (development mode).
+    Local(PathBuf),
+    /// GitHub release asset: download tar.gz + .sha256, verify, extract.
+    Release,
+}
+
+/// rustc-style target triple for asset selection.
+fn release_target() -> &'static str {
+    match (std::env::consts::OS, std::env::consts::ARCH) {
+        ("windows", "x86_64") => "x86_64-pc-windows-msvc",
+        ("linux", "x86_64") => "x86_64-unknown-linux-gnu",
+        ("macos", "aarch64") => "aarch64-apple-darwin",
+        (os, arch) => unreachable!("unsupported platform for release assets: {os}-{arch}"),
+    }
+}
+
+/// Download the latest release tarball for this platform, verify it against
+/// the published .sha256 sidecar, extract, and return the staging dir and
+/// the release version. A mismatch aborts BEFORE anything is installed
+/// (refusal before side effects; pixi-sandbox ownership-ladder precedent).
+fn fetch_release_staging() -> Result<(tempfile::TempDir, String)> {
+    let target = release_target();
+    let (tag, version) = latest_release_tag()?;
+    println!("[update] latest release: {tag}");
+    let base = format!("https://github.com/raystyle/pve-mcp/releases/download/{tag}");
+    let stage = format!("pve-mcp-{version}-{target}");
+    let tar_url = format!("{base}/{stage}.tar.gz");
+    let sum_url = format!("{base}/{stage}.tar.gz.sha256");
+
+    let tarball: Vec<u8> = download(&tar_url).with_context(|| format!("downloading {tar_url}"))?;
+    let expected: String =
+        download_text(&sum_url).with_context(|| format!("downloading {sum_url}"))?;
+    // sha256sum format: "<hex>  <name>" (possibly "<hex> *<name>").
+    let expected = expected
+        .split_whitespace()
+        .next()
+        .context("sha256 sidecar is empty")?
+        .to_ascii_lowercase();
+    let actual = {
+        use sha2::{Digest, Sha256};
+        let mut h = Sha256::new();
+        h.update(&tarball);
+        format!("{:x}", h.finalize())
+    };
+    if expected != actual {
+        bail!(
+            "sha256 mismatch for {stage}.tar.gz: expected {expected}, got {actual} — refusing to install"
+        );
+    }
+    println!("[update] sha256 verified ({stage}.tar.gz)");
+
+    // Extract to a temp dir; the tarball root dir carries both binaries.
+    let dir = tempfile::tempdir().context("creating extraction temp dir")?;
+    {
+        let gz = flate2::read::GzDecoder::new(tarball.as_slice());
+        let mut archive = tar::Archive::new(gz);
+        // Path traversal defense: only descend within the extraction root.
+        archive.set_preserve_permissions(true);
+        archive
+            .unpack(dir.path())
+            .context("extracting release tarball")?;
+    }
+    let root = dir.path().join(&stage);
+    // The tarball carries ONE binary (pve-mcp); pve-cli is the install-time
+    // copy of it (rustup's rustup+proxies shape).
+    let exe_name = if cfg!(windows) {
+        "pve-mcp.exe"
+    } else {
+        "pve-mcp"
+    };
+    if !root.join(exe_name).is_file() {
+        bail!(
+            "release tarball is missing {exe_name} at {}",
+            root.display()
+        );
+    }
+    Ok((dir, version))
+}
+
+/// Latest release tag + bare version (e.g. ("v0.2.1", "0.2.1")).
+fn latest_release_tag() -> Result<(String, String)> {
+    let body: String =
+        download_text("https://api.github.com/repos/raystyle/pve-mcp/releases/latest")
+            .context("querying latest release")?;
+    let json: serde_json::Value =
+        serde_json::from_str(&body).context("parsing latest release JSON")?;
+    let tag = json
+        .get("tag_name")
+        .and_then(|t| t.as_str())
+        .context("release JSON has no tag_name")?
+        .to_string();
+    let version = tag.trim_start_matches('v').to_string();
+    Ok((tag, version))
+}
+
+fn download(url: &str) -> Result<Vec<u8>> {
+    let agent = ureq::AgentBuilder::new()
+        .timeout(std::time::Duration::from_secs(120))
+        .build();
+    let response = agent
+        .get(url)
+        .set("User-Agent", "pve-mcp-updater")
+        .call()
+        .map_err(|e| anyhow::Error::msg(e.to_string()))?;
+    let mut bytes = Vec::new();
+    use std::io::Read;
+    response
+        .into_reader()
+        .read_to_end(&mut bytes)
+        .context("reading response body")?;
+    Ok(bytes)
+}
+
+fn download_text(url: &str) -> Result<String> {
+    let bytes = download(url)?;
+    String::from_utf8(bytes).context("response is not utf-8")
+}
+
+/// The version a binary reports for `--version` (last whitespace token);
+/// the updater's own build version when the binary predates the flag
+/// (old --from sources).
+fn probe_version(path: &std::path::Path) -> Result<String> {
+    let out = std::process::Command::new(path)
+        .arg("--version")
+        .output()
+        .with_context(|| format!("running {} --version", path.display()))?;
+    if out.status.success() {
+        let text = String::from_utf8_lossy(&out.stdout);
+        if let Some(last) = text.split_whitespace().last() {
+            return Ok(last.to_string());
+        }
+    }
+    Ok(env!("CARGO_PKG_VERSION").to_string())
+}
+
+async fn run_install(
+    dir_override: Option<PathBuf>,
+    force: bool,
+    source: UpdateSource,
+) -> Result<()> {
     let verb = if force { "update" } else { "install" };
-    let exe = std::env::current_exe().context("resolving current exe")?;
+    // The source: local exe, or the verified release staging root. Both
+    // install names are copies of ONE verified artifact — the paired swap
+    // that prevents mixed pairs by construction (the tarball carries the
+    // single pve-mcp binary; pve-cli is its install-time copy, rustup's
+    // rustup+proxies shape).
+    // `wanted_version` is what self-check re-reads from BOTH installed
+    // copies: the release tag version in release mode, or the SOURCE's own
+    // --version in local mode (the updater's own build may be newer).
+    let staging_dir;
+    let (exe, wanted_version) = match &source {
+        UpdateSource::Local(path) => {
+            let exe = if cfg!(windows) && !path.extension().is_some_and(|e| e == "exe") {
+                path.with_extension("exe")
+            } else {
+                path.clone()
+            };
+            let v = probe_version(&exe)?;
+            (exe, v)
+        }
+        UpdateSource::Release => {
+            let (dir, version) = fetch_release_staging()?;
+            let exe_name = if cfg!(windows) {
+                "pve-mcp.exe"
+            } else {
+                "pve-mcp"
+            };
+            let stage = format!("pve-mcp-{version}-{}", release_target());
+            staging_dir = dir;
+            (staging_dir.path().join(&stage).join(exe_name), version)
+        }
+    };
+    let cli_src = exe.clone();
     let dir = dir_override.unwrap_or_else(install_dir_default);
     std::fs::create_dir_all(&dir).context("creating install dir")?;
 
@@ -642,21 +833,35 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
         let _ = run_stop().await;
     }
 
-    // 2. Copy both binaries (overwrite always: install into a fresh dir or
-    //    update over an existing one — the verb already says intent).
-    //    Atomic replace via temp+rename (pnpm executable_link.rs form):
-    //    Linux ETXTBSY refuses writing a binary a live process holds, but
-    //    rename() replaces it cleanly (peer-round lan-ubuntu finding);
-    //    the staging name is pid+seq unique (concurrent installs never
-    //    share a temp), failures clean up their own staging file, and the
-    //    final rename retries with backoff (Windows AV scanners briefly
-    //    hold freshly-written exes).
+    // 2. Staged paired swap (self_update MoveAll form): stage BOTH copies
+    //    first, then commit both renames; any failure (copy, rename, or
+    //    post-commit self-check) restores the originals from deterministic
+    //    backups in reverse order — the install dir never keeps a
+    //    half-new/half-missing pair.
     use std::sync::atomic::{AtomicU64, Ordering};
     static STAGED_SEQ: AtomicU64 = AtomicU64::new(0);
-    for (src, dest, label) in [
+    let pairs = [
         (&exe, &mcp_dest, "pve-mcp (MCP stdio server)"),
-        (&exe, &cli_dest, "pve-cli (verb CLI)"),
-    ] {
+        (&cli_src, &cli_dest, "pve-cli (verb CLI)"),
+    ];
+    let backup_of = |dest: &std::path::Path| -> std::path::PathBuf {
+        let seq = STAGED_SEQ.fetch_add(1, Ordering::Relaxed);
+        let file_name = dest
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| "binary".to_string());
+        dest.with_file_name(format!(".{file_name}.{seq}.bak"))
+    };
+    // 2a. Back up the current installs (where they exist), stage the new
+    //     bytes (copy may fail on a held target — report the holder hint).
+    let mut backups: Vec<(std::path::PathBuf, std::path::PathBuf)> = Vec::new();
+    for (src, dest, label) in pairs {
+        let backup = backup_of(dest);
+        if dest.is_file() {
+            std::fs::rename(dest, &backup)
+                .with_context(|| format!("backing up {}", dest.display()))?;
+            backups.push((backup, dest.to_path_buf()));
+        }
         let seq = STAGED_SEQ.fetch_add(1, Ordering::Relaxed);
         let file_name = dest
             .file_name()
@@ -666,6 +871,11 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
         let copy_result = std::fs::copy(src, &tmp).and_then(|_| rename_with_retry(&tmp, dest));
         if let Err(err) = copy_result {
             let _ = std::fs::remove_file(&tmp);
+            // Roll back: restore every backed-up original (reverse order).
+            for (backup, orig) in backups.iter().rev() {
+                let _ = std::fs::copy(backup, orig);
+                let _ = std::fs::remove_file(backup);
+            }
             return Err(anyhow::Error::new(err).context(format!(
                 "installing {} — the target may be held by a running process \
                  (stop it first: pve-cli daemon stop, close pve-cli sessions)",
@@ -686,32 +896,46 @@ async fn run_install(dir_override: Option<PathBuf>, force: bool) -> Result<()> {
         println!("[{verb}] {} already on PATH", dir.display());
     }
 
-    // 4. Self-check both copies, then bring the daemon back if it was up.
-    //    --help proves the copy runs; the source size is echoed so a
-    //    STALE SOURCE (running update from an old build — the half-old
-    //    install incident) is visible to the operator instead of hiding
-    //    behind a version string that did not change.
-    let src_len = std::fs::metadata(&exe).map(|m| m.len()).ok();
+    // 4. Self-check both copies (version re-read proves the pair IS the
+    //    version this updater meant to install), then bring the daemon
+    //    back. ANY failure rolls the pair back from the backups — the
+    //    self_delete-a-failed-copy behavior deleted one half of the pair
+    //    (the pve-cli-removed incident), which the rollback replaces.
+    let mut failure: Option<String> = None;
     for (dest, label) in [(&mcp_dest, "pve-mcp"), (&cli_dest, "pve-cli")] {
         let status = std::process::Command::new(dest)
-            .arg("--help")
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
+            .arg("--version")
+            .output()
+            .context(format!("spawning {} for self-check", dest.display()));
         match status {
-            Ok(s) if s.success() => println!("[{verb}] self-check ok: {label}"),
+            Ok(out) if out.status.success() => {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if !text.contains(wanted_version.as_str()) {
+                    failure = Some(format!(
+                        "{label} copy reports wrong version (wanted {wanted_version}, got {})",
+                        text.trim()
+                    ));
+                    break;
+                }
+                println!("[{verb}] self-check ok: {label} ({wanted_version})");
+            }
             other => {
-                let _ = std::fs::remove_file(dest);
-                bail!("{label} copy failed self-check: {other:?} — removed");
+                failure = Some(format!("{label} copy failed self-check: {other:?}"));
+                break;
             }
         }
     }
-    if let Some(len) = src_len {
-        println!(
-            "[{verb}] source build: {} bytes — if this is not the build you expected, \
-             rebuild and rerun",
-            len
-        );
+    if let Some(why) = failure {
+        // Roll back BOTH files to their backups (reverse order), keep the
+        // daemon stopped (it was stopped for this update), and report.
+        for (backup, orig) in backups.iter().rev() {
+            let _ = std::fs::remove_file(orig);
+            let _ = std::fs::rename(backup, orig);
+        }
+        bail!("{why} — install rolled back to the previous pair");
+    }
+    for (backup, _) in &backups {
+        let _ = std::fs::remove_file(backup);
     }
     if was_running {
         println!("[{verb}] restarting daemon...");
