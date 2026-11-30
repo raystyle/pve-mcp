@@ -21,6 +21,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 纪律红线（每个会话都要遵守）
 
+- **双模式标杆（ADR-004）**：本地模式（stdio+daemon+CLI，`pve-mcp install`/`update`）与远程模式（Docker 容器 + streamable HTTP + Bearer，`ghcr.io/raystyle/pve-mcp`）是唯二受支持部署形态；17 工具与护栏管道两模式一致。新功能必须两模式都可承载（容器无 SSH 通道时 `lxc_exec` 降级报错是既定边界，非 bug）。远程实例落常驻 Docker 宿主（lan-linux），凭据经容器只读挂载。
 - **PVE 凭据红线**：API token secret、用户密码只经环境变量或 gitignored 的 `pve-mcp.toml`；绝不进 git、日志、evidence、仓内文档。`pve-mcp.toml.example` 用占位符。连接信息（主机/用户/realm）写文档时脱敏。
 - **破坏性操作护栏**：MCP 工具面一切破坏性 PVE 操作（stop/shutdown/destroy/rollback/migrate）必须 `confirm=true` 参数；CLI 动词面必须 `--confirm`。无护栏实现 = blocking。
 - **ADR 只记用户决定**：每条 ADR 必须经用户确认后写入 `.ad_records/`；Claude 只起草，不擅自落笔。参考资料不记为需求。
@@ -38,8 +39,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 当前状态
 
-- **v0.1.0 已发布**（GitHub release，3 平台 tar.gz + sha256）；v0.2.0 积攒期（ADR-003）
-- 代码进度：17 工具全交付（pve-core 域类型/配置/客户端 + pve-server daemon/MCP/CLI/HTTP），真实集群验收通过（PVE 9.2.21）；67 测试 + mock-PVE TLS 集成套件
-- 开发体系：四资产 + hooks 检查门（guard-dangerous / verify-evidence / adr-trigger / archive-session）+ ADR + 独立审查 + system-lint（10 检查）+ system-graph（loop × graph，13 边）；检查门 `just ci` = fmt → clippy → nextest + doc tests + system-lint + graph
-- 本机已安装（`pve-mcp install` → `%LOCALAPPDATA%/pve-mcp`，PATH 已加）；三仓 `.mcp.json` 项目级接入（pve-mcp / herdr-ccoe / vulnforge）
-- 连接配置 `pve-mcp.toml`（gitignored，模板 `pve-mcp.toml.example`）：单节点 lan-pve（192.168.88.88:8006），token 主通道
+- **v0.2.4 已发布**（3 平台 tar.gz + sha256 + GHCR 镜像）；发布线自动化：tag → CI → GHCR → watchtower 自更新容器
+- 代码进度：17 工具全交付（pve-core 域类型/配置/客户端 + pve-server daemon/MCP/CLI/HTTP），真实集群验收通过（PVE 9.2.21）；86 测试 + mock-PVE TLS 集成套件
+- 双模式运行中：本机三仓接远程（lan-linux 容器 + watchtower 自跟随）；本地模式由 `pve-mcp install`/`update` 承载（release 工件自更新）
+- 开发体系：四资产 + hooks 检查门（guard-dangerous / verify-evidence / adr-trigger / archive-session）+ ADR + 独立审查 + system-lint（11 检查）+ system-graph（loop × graph）；检查门 `just ci` = fmt → clippy → nextest + doc tests + system-lint + graph
+- 连接配置：本地 `pve-mcp.toml` / 容器 `pve-mcp-container.toml`（均 gitignored，模板各带 .example）：单节点 lan-pve（192.168.88.88:8006），token 主通道

@@ -124,13 +124,26 @@ pve-cli 动词 ─────────┤→ daemon（单实例，typestate 
 
 ## 两种部署标杆
 
-| | **本地模式** | **远程模式（Docker）** |
+**本地模式（local）**与**远程模式（remote）**是本仓唯二受支持的部署形态，工具面 17/17 共享、护栏管道（tier → vmid → protected → confirm → dry-run）完全一致——差别只在服务的承载位置与凭据通道。
+
+| | **本地模式（local）** | **远程模式（remote）** |
 | --- | --- | --- |
-| 客户端占用 | stdio 桥 + daemon + CLI 常驻本机 | **本机零安装零进程** |
-| Host 接入 | 项目级 `.mcp.json`（stdio） | 一个 URL：`http://<host>:8766/mcp` + Bearer token |
-| 部署 | `pve-mcp install` | `docker compose up -d`（lan-linux 等常驻 Docker 宿主） |
-| 安全 | daemon 只听回环 | Bearer 门（fail-closed：非回环绑定必须 `http_token`）；`/healthz` 探针面免 token |
-| 适用 | 开发机日常、单用户 | 团队/多机共享、不想在本机养进程 |
+| 定义 | MCP server 以二进制进程跑在**使用者的机器上** | MCP server 以容器跑在**常驻 Docker 宿主上**，使用者零安装 |
+| 客户端占用 | stdio 桥 + daemon + CLI 常驻本机 | 本机零安装零进程 |
+| Host 接入 | 项目级 `.mcp.json`（`type: stdio`） | `.mcp.json`（`type: http`）：一个 URL + Bearer token |
+| 部署 | `pve-mcp install`（release 工件自更新：`pve-mcp update`） | `docker compose up -d`；watchtower 自动跟随 GHCR 新镜像 |
+| 凭据通道 | token / 密码 ticket / SSH（root）三通道可用 | 仅 token 通道（SSH 通道需容器内 ssh_alias + key，默认不配） |
+| 工具面差异 | 17 工具全量 | 16 工具 + `lxc_exec` 需另配 SSH 通道（QGA 写面需 token 侧授权 `VM.GuestAgent.Unrestricted`） |
+| 安全边界 | daemon 只听回环；本机进程自持凭据 | Bearer 门（fail-closed：非回环绑定必须 `http_token`）+ `/healthz` 免 token 探针面 |
+| 凭据存放 | 本机 `%APPDATA%/pve-mcp/pve-mcp.toml`（gitignored） | 宿主 `pve-mcp-container.toml` 挂载只读（gitignored、不进镜像） |
+| 升级 | `pve-mcp update`（sha256 校验 + 成对回滚） | `docker compose pull && up -d` 或 watchtower 自更新 |
+| 适用 | 开发机日常、单用户、需要 CLI 直连与 SSH 通道 | 团队/多机共享、不想在本机养进程、PI 脚本化通道 |
+
+模式判据（选型）：
+
+- 机器是**使用 PVE 的开发机**且你要 CLI（`pve-cli`）直连、SSH 通道（`lxc_exec`）→ **本地模式**
+- 机器只是**用 PVE 的客户端**（写文档、跑实验、PI 打靶机），不想养进程 → **远程模式**
+- 两模式可并存于同一台机器（不同 `.mcp.json` 各自指向），但同仓内只保持一种（本项目三个接入仓统一走远程）
 
 远程模式部署（Docker 宿主上）：
 
