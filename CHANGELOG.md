@@ -6,7 +6,7 @@
 
 ### Fixed
 
-- `storage_list` 空结果带 ACL hint（与 vm_list 同族的静默空——远程 token 验收时抓获）
+- **读面静默空 hint 补全**（与 vm_list 同族的 200+空数组，ACL 缺权不可辨）：`storage_list` / `backup list` / `snapshot list` 空结果带提示点名可能权限（storage 提示 Datastore.Audit、snapshot 提示 VM.Audit）——远程 token 验收时 storage_list 抓获后全族审计
 
 ## [0.2.3] — 2026-11-30
 

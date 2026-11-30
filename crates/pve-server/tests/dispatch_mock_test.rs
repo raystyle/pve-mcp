@@ -30,6 +30,8 @@ struct MockState {
     /// QGA exec simulation: pid counter + per-pid poll count.
     next_exec_pid: u64,
     exec_polls: std::collections::HashMap<u64, u32>,
+    /// Flip to make the backup content route answer empty (hint path test).
+    backup_content_empty: bool,
 }
 
 fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
@@ -134,7 +136,13 @@ fn mock_router(state: Arc<std::sync::Mutex<MockState>>) -> axum::Router {
             {"pos": 0, "action": "ACCEPT", "type": "in", "dport": "22", "proto": "tcp", "comment": "ssh"}
         ] }))
     }
-    async fn backup_content() -> axum::Json<Value> {
+    async fn backup_content(
+        State(st): State<Arc<std::sync::Mutex<MockState>>>,
+    ) -> axum::Json<Value> {
+        let empty = st.lock().unwrap().backup_content_empty;
+        if empty {
+            return axum::Json(json!({ "data": [] }));
+        }
         axum::Json(json!({ "data": [
             {"volid": "local:backup/vzdump-lxc-140-2026_11_28-10_00_00.tar.zst", "vmid": 140, "size": 123456789u64}
         ] }))
@@ -302,6 +310,7 @@ fn spawn_mock_pve() -> Result<MockPve> {
         writes: Vec::new(),
         next_exec_pid: 0,
         exec_polls: std::collections::HashMap::new(),
+        backup_content_empty: false,
     }));
     let (tx, rx) = mpsc::channel();
     let state_in_thread = Arc::clone(&state);
@@ -644,6 +653,29 @@ fn snapshot_manage_list_filters_current() -> Result<()> {
     let result = &reply["result"];
     assert_eq!(result["count"], 1); // "current" filtered
     assert_eq!(result["snapshots"][0]["name"], "pre-clone");
+    assert!(
+        result.get("hint").is_none(),
+        "non-empty snapshot list carries no hint"
+    );
+
+    // Empty snapshot list answers with the soft hint (fresh guest is normal,
+    // but a token without VM.Audit also answers empty).
+    mock.state.lock().unwrap().snapshot_list = json!([{ "name": "current" }]);
+    let empty = admin(
+        port,
+        "snapshot_manage",
+        json!({"vmid": 102, "action": "list"}),
+    )?;
+    let empty_res = &empty["result"];
+    assert_eq!(empty_res["count"], 0);
+    assert!(
+        empty_res["hint"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("VM.Audit"),
+        "empty snapshot list must carry the soft hint: {}",
+        empty_res["hint"]
+    );
 
     stop_daemon(port);
     let _ = child.kill();
@@ -942,6 +974,22 @@ fn backup_manage_list_and_dry_run() -> Result<()> {
         "backup rows must surface: {}",
         list_res["backups"][0]
     );
+
+    // Empty backup content answers 200+[] under a narrow token — the hint
+    // must name the ACL possibility (200-with-empty family).
+    mock.state.lock().unwrap().backup_content_empty = true;
+    let empty = admin(port, "backup_manage", json!({"action": "list"}))?;
+    let empty_res = &empty["result"];
+    assert_eq!(empty_res["count"], 0);
+    assert!(
+        empty_res["hint"]
+            .as_str()
+            .unwrap_or_default()
+            .contains("Datastore.Audit"),
+        "empty backup list must carry the ACL hint: {}",
+        empty_res["hint"]
+    );
+    mock.state.lock().unwrap().backup_content_empty = false;
 
     let dry = admin(port, "backup_manage", json!({"action": "run", "vmid": 102}))?;
     let dry_res = &dry["result"];

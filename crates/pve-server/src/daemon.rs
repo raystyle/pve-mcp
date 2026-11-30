@@ -876,7 +876,16 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                         .get_json(&path)
                         .map_err(|e| e.to_string())?
                         .unwrap_or_default();
-                    Ok(json!({"count": rows.len(), "backups": rows}))
+                    let mut reply = json!({"count": rows.len(), "backups": rows});
+                    if reply["count"].as_u64() == Some(0) {
+                        // Same 200-with-empty family as vm_list/storage_list:
+                        // a token without Datastore.Audit on the storage
+                        // content path answers empty, not 403.
+                        reply["hint"] = json!(
+                            "empty result — the token may lack Datastore.Audit on this storage's content path, or this storage genuinely holds no backups"
+                        );
+                    }
+                    Ok(reply)
                 }
                 "run" => {
                     let vmid = target.expect("guest_guard produced the target");
@@ -1376,7 +1385,18 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
                                 })
                             })
                             .collect();
-                        Ok(json!({"vmid": vmid.get(), "snapshots": rows, "count": rows.len()}))
+                        let mut reply =
+                            json!({"vmid": vmid.get(), "snapshots": rows, "count": rows.len()});
+                        if reply["count"].as_u64() == Some(0) {
+                            // 200-with-empty family: a guest without any
+                            // snapshots IS common, so this hint stays soft —
+                            // but a token without VM.Audit on the guest also
+                            // answers empty here, which is worth naming.
+                            reply["hint"] = json!(
+                                "no snapshots — normal for a fresh guest; if unexpected, the token may lack VM.Audit on this guest"
+                            );
+                        }
+                        Ok(reply)
                     }
                     "create" => {
                         let name = snap_raw
