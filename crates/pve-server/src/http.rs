@@ -33,15 +33,20 @@ pub async fn serve(
         LocalSessionManager::default().into(),
         StreamableHttpServerConfig::default(),
     );
-    let mut router = axum::Router::new()
-        .nest_service("/mcp", service)
-        // Liveness probe for container orchestrators (Docker HEALTHCHECK,
-        // compose): answers 200 while the HTTP bridge is serving. Stays
-        // OUTSIDE the bearer gate — a health probe must not need a token.
-        .route("/healthz", axum::routing::get(healthz));
+    // Liveness probe for container orchestrators (Docker HEALTHCHECK,
+    // compose): answers 200 while the HTTP bridge is serving. Stays
+    // OUTSIDE the bearer gate — a health probe must not need a token.
+    let healthz_router = axum::Router::new()
+        .route("/healthz", axum::routing::get(healthz))
+        .with_state(());
+    let mut mcp_router = axum::Router::new().nest_service("/mcp", service);
     if let Some(token) = token {
-        router = router.route_layer(middleware::from_fn_with_state(token, bearer_gate));
+        // route_layer on the MCP sub-router ONLY (chroma precedent): a
+        // route_layer added after merging would gate /healthz too — the
+        // container probe got 401 in the first remote deployment.
+        mcp_router = mcp_router.route_layer(middleware::from_fn_with_state(token, bearer_gate));
     }
+    let router = healthz_router.merge(mcp_router);
     let listener = tokio::net::TcpListener::bind(&bind).await?;
     let addr = listener.local_addr()?;
     if let Some(port_file) = &port_file {
