@@ -4,9 +4,16 @@
 
 ## [Unreleased]
 
+## [0.2.4] — 2026-11-30
+
 ### Fixed
 
-- **读面静默空 hint 补全**（与 vm_list 同族的 200+空数组，ACL 缺权不可辨）：`storage_list` / `backup list` / `snapshot list` 空结果带提示点名可能权限（storage 提示 Datastore.Audit、snapshot 提示 VM.Audit）——远程 token 验收时 storage_list 抓获后全族审计
+- **读面静默空 hint 全族补全**（200+空数组与真空集群不可辨的 ACL 面）：`storage_list`（Datastore.Audit）/ `backup list`（Datastore.Audit）/ `snapshot list`（VM.Audit，软提示——新客机本就常无快照）——远程 token 验收抓获 storage_list 后全族审计补齐
+
+### 部署运维
+
+- 容器自动跟随：scoped watchtower 每小时拉 GHCR 新镜像（label+名字过滤，Docker 29 需 `--api-version 1.44`）
+- 远程 token 通道 `vm_agent_exec` 打通：privsep=1 token 权限 = 用户 ACL ∩ token ACL，两侧授 GuestAgentExec 角色（VM.Audit + VM.GuestAgent.Unrestricted，仅 /vms/106 作用域）
 
 ## [0.2.3] — 2026-11-30
 
@@ -78,7 +85,8 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.3...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.4...HEAD
+[0.2.4]: https://github.com/raystyle/pve-mcp/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...v0.2.1

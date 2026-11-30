@@ -25,6 +25,8 @@
 
 首次部署四连坑（全部实测抓获并修复）：glibc 代际错配（rust:1.93=trixie vs bookworm）、/data 卷权限（非 root 建不了锁）、/data 持久化把旧容器锁带进新 PID 命名空间（探针 PID 碰撞 → 接管拒发）、rmcp allowed-hosts 拒裸 IP（disable_allowed_hosts，chroma 判例）。
 
+运维闭环追加（2026-11-30）：scoped watchtower（watchtower-pve-mcp，label+名字过滤）每小时自动拉 GHCR 新镜像——发布线 tag → GHCR → 1 小时内容器自更新，无需登录宿主。坑：Docker 29.x 要求 API ≥1.40，watchtower 1.7.1 默认 client 1.25 → `--api-version 1.44` 显式指定。远程验收增补：vm_agent_exec 经 token 通道全通（privsep=1 需用户+token 两侧授 GuestAgentExec 角色，坑进 rust-dev.md）；storage_list 静默空带 ACL hint。
+
 ## 最终产物
 
 | 产物 | 路径 |
