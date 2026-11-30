@@ -1,7 +1,7 @@
 # ADR-004 | Docker 封装 + 本地/远程双模式标杆
 
 - 日期：2026-11-30
-- 状态：实施中
+- 状态：已完成
 
 ## 需求
 
@@ -18,15 +18,23 @@
 
 | 子需求 | 状态 | 证据 |
 | --- | --- | --- |
-| 1 Docker 封装 | 🔲 | 待 Dockerfile/compose/健康检查端点 |
-| 2 远程模式 | 🔲 | http.rs 已有 Streamable HTTP + Bearer 门（v0.2.0）；补容器化与无守护进程形态适配 |
-| 3 双模式标杆 | 🔲 | README 模式标杆节 |
-| 4 lan-linux 部署 | 🔲 | 镜像构建 + 实例拉起 + 远程 MCP 实连验收 |
+| 1 Docker 封装 | ✅ | Dockerfile（chef 缓存 + trixie-slim + 非 root + 二进制 ENTRYPOINT）+ compose 模板 + /healthz + http-probe 动词 |
+| 2 远程模式 | ✅ | 免安装客户端：Host 只填 URL + Bearer；initialize → tools/call cluster_status 真数据验收 |
+| 3 双模式标杆 | ✅ | README 双模式标杆表 + 远程快速上手 |
+| 4 lan-linux 部署 | ✅ | 容器 Up (healthy)；本机三仓 .mcp.json 全切远程；本机 pve 进程清零 |
+
+首次部署四连坑（全部实测抓获并修复）：glibc 代际错配（rust:1.93=trixie vs bookworm）、/data 卷权限（非 root 建不了锁）、/data 持久化把旧容器锁带进新 PID 命名空间（探针 PID 碰撞 → 接管拒发）、rmcp allowed-hosts 拒裸 IP（disable_allowed_hosts，chroma 判例）。
 
 ## 最终产物
 
-（交付时回填）
+| 产物 | 路径 |
+| --- | --- |
+| 镜像 | Dockerfile（多阶段 + 健康检查 + 非 root） |
+| 编排 | compose.example.yaml + pve-mcp-container.toml.example |
+| 探针 | /healthz 路由（Bearer 门外）+ `http-probe` 动词 |
+| 远程实例 | lan-linux 容器 pve-mcp（Up healthy，http://192.168.88.12:8766/mcp） |
+| 本机接入 | pve-mcp / herdr-ccoe / vulnforge 三仓 .mcp.json 远程形态 |
 
 ## 是否满足需求
 
-（交付时回填）
+**满足**（2026-11-30 判定）：Docker 封装 + 免安装远程模式 + 双模式标杆全交付；本机全面切远程（零本地进程）；远程 MCP 实连（initialize → cluster_status 真数据）验收通过。
