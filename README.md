@@ -138,7 +138,7 @@ pve-cli 动词 ─────────┤→ daemon（单实例，typestate 
 git clone https://github.com/raystyle/pve-mcp && cd pve-mcp
 cp compose.example.yaml compose.yaml
 cp pve-mcp-container.toml.example pve-mcp-container.toml   # 填 token 两个值
-docker compose up -d
+docker compose up -d        # 镜像来自 ghcr.io/raystyle/pve-mcp（或 build: . 本地构建）
 docker inspect --format '{{.State.Health.Status}}' pve-mcp # healthy 即就绪
 ```
 

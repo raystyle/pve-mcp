@@ -5,8 +5,10 @@
 #   docker compose up -d
 services:
   pve-mcp:
-    build: .
-    image: pve-mcp:latest
+    # From the registry (recommended) or build locally: comment the image
+    # line and uncomment build.
+    image: ghcr.io/raystyle/pve-mcp:latest
+    # build: .
     container_name: pve-mcp
     restart: unless-stopped
     ports:

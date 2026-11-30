@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.3] — 2026-11-30
+
+### Added
+
+- **Docker 远程模式**（ADR-004）：官方镜像（多阶段构建、非 root、健康检查）+ compose 模板；Host 只填一个 URL（`http://<host>:8766/mcp` + Bearer）即接入，本机零安装零进程；与本地模式并列双标杆
+- `/healthz` 探针端点（Bearer 门外）+ `pve-mcp http-probe` 容器健康检查动词
+
+### Fixed
+
+- 容器化四坑（lan-linux 首次部署实测抓获）：运行时基镜像与构建级 glibc 代际错配（trixie 对齐）；`/data` 非 root 不可写导致 daemon 锁失败；`/data` 卷持久化把旧容器锁带进新 PID 命名空间（探针 PID 碰撞 → 接管拒发）；rmcp allowed-hosts 拒绝裸 IP 客户端（`disable_allowed_hosts`）
+- Bearer 门误伤 `/healthz`：门改挂 MCP 子路由（chroma 判例的 merge 陷阱）
+
 ## [0.2.2] — 2026-11-30
 
 ### Added
@@ -62,7 +74,8 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.3...HEAD
+[0.2.3]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...v0.2.2
 [0.2.1]: https://github.com/raystyle/pve-mcp/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/raystyle/pve-mcp/compare/v0.1.0...v0.2.0
