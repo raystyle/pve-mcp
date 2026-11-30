@@ -37,6 +37,19 @@
 | 远程实例 | lan-linux 容器 pve-mcp（Up healthy，http://192.168.88.12:8766/mcp） |
 | 本机接入 | pve-mcp / herdr-ccoe / vulnforge 三仓 .mcp.json 远程形态 |
 
+## 追加：四仓互学吸收裁定（2026-11-30）
+
+- **需求**（用户指令）：四仓（pve-mcp / vuln-db / mcp2cli / quake-mcp）业务形态互学；研究落 `.research/peer-projects/notes.md`；用户裁定"除 7/8 外全部吸收"
+- **吸收清单**（v0.2.5 候选）：
+  1. `--llms` 自省面（quake-mcp 形态）
+  2. **三面同源**：CLI 动词与 MCP 工具注册表单一来源，双面派生（agent-exec 补漏即此缝实证）
+  3. `doctor` 体检命令（config/token/daemon/容器/网络）
+  4. CHANGELOG↔Cargo.toml 版本同步 lint
+  5. `--json` 双形不漂移 lint 断言
+  6. Healthcheck 子进程副作用防护判例（规则一行，当前无风险）
+  9. mcp2cli 消费形态（配置已就位：pve-mcp.yaml + use 路由验证 `cluster_status` 真数据；待 mcp2cli 稳定后复验）
+- 不吸收：#7 数据面（透传运维面无自有数据）、#8 双语言 SDK（消费者是 agent+人，无程序写面）
+
 ## 是否满足需求
 
 **满足**（2026-11-30 判定）：Docker 封装 + 免安装远程模式 + 双模式标杆全交付；本机全面切远程（零本地进程）；远程 MCP 实连（initialize → cluster_status 真数据）验收通过。
