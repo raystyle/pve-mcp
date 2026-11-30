@@ -411,6 +411,82 @@ check("claude-md-current", () => {
 });
 
 // ---------------------------------------------------------------------------
+// ---------------------------------------------------------------------------
+// 11. Three-face parity: the MCP tool surface, the CLI verb surface, and
+//     tools/verb-map.mjs (the mapping single source) must agree. A tool or
+//     verb outside the map — or a map row without both faces — is the
+//     agent-exec drift class red-handed (a consumer needed the verb; it
+//     was not wired).
+// ---------------------------------------------------------------------------
+check("three-face-parity", () => {
+  const { map: VERB_MAP } = JSON.parse(read("tools/verb-map.json"));
+  const mcp = read("crates/pve-server/src/mcp.rs");
+  const mcpTools = new Set(
+    [...mcp.matchAll(/#\[tool\([\s\S]*?\)\]\s*(?:\/\/\/[^\n]*\n\s*)?async fn ([a-z_]+)/g)].map((m) => m[1]),
+  );
+  const main = read("crates/pve-server/src/main.rs");
+  const routes = new Set([...main.matchAll(/(VmCommand::\w+|ClusterCommand::\w+|power_call|run_status|run_stop)/g)].map((m) => m[1]));
+  const results = [];
+  if (mcpTools.size === 0) {
+    results.push({ file: "crates/pve-server/src/mcp.rs", text: "no #[tool] fns found — extractor broken" });
+    return results;
+  }
+  // Map routes must exist in main.rs dispatch (Snapshot/Agent/etc. verbs may
+  // be pending: rows carry the route the verb WILL dispatch through).
+  const mapRoutes = new Set(Object.values(VERB_MAP).map((v) => v.route));
+  for (const route of mapRoutes) {
+    if (!routes.has(route)) {
+      results.push({
+        file: "tools/verb-map.json",
+        text: `route ${route} not found in main.rs dispatch — wire the CLI verb`,
+      });
+    }
+  }
+  // Every MCP tool must have a map row; every map row must name an MCP tool.
+  for (const tool of mcpTools) {
+    if (!VERB_MAP[tool]) {
+      results.push({ file: "tools/verb-map.mjs", text: `MCP tool ${tool} has no verb-map row` });
+    }
+  }
+  for (const tool of Object.keys(VERB_MAP)) {
+    if (!mcpTools.has(tool)) {
+      results.push({ file: "tools/verb-map.mjs", text: `verb-map row ${tool} names a tool mcp.rs does not register` });
+    }
+  }
+  return results;
+});
+
+// ---------------------------------------------------------------------------
+// 12. CHANGELOG version sync: the newest dated section in CHANGELOG.md
+//     must equal Cargo.toml's workspace version (a release bump with no
+//     changelog section — or the reverse — is a version-accounting drift;
+//     quake-mcp system-lint precedent).
+// ---------------------------------------------------------------------------
+check("changelog-version-sync", () => {
+  const results = [];
+  const cargo = read("Cargo.toml");
+  const m = cargo.match(/^version\s*=\s*"([^"]+)"/m);
+  if (!m) {
+    results.push({ file: "Cargo.toml", text: "no workspace version found" });
+    return results;
+  }
+  const version = m[1];
+  const changelog = read("CHANGELOG.md");
+  const sections = [...changelog.matchAll(/^## \[([\d.]+)\] — (\d{4}-\d\d-\d\d)/gm)];
+  if (sections.length === 0) {
+    results.push({ file: "CHANGELOG.md", text: "no versioned sections" });
+    return results;
+  }
+  const newest = sections[0][1];
+  if (newest !== version) {
+    results.push({
+      file: "CHANGELOG.md",
+      text: `newest section ${newest} != Cargo.toml version ${version} (bump both together)`,
+    });
+  }
+  return results;
+});
+
 // Report
 // ---------------------------------------------------------------------------
 for (const finding of findings) {

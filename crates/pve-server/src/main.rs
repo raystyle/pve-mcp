@@ -61,6 +61,17 @@ enum Command {
     /// image would cost a full package layer for one flag).
     #[command(name = "http-probe")]
     HttpProbe,
+    /// Print the tool <-> CLI verb map as an agent-readable quick reference
+    /// (LLMs.txt spirit: one screen, no prose).
+    Llms,
+    /// Environment health check: config, credentials, daemon, remote
+    /// container, network (quake-mcp doctor precedent; --net pings the
+    /// free /version endpoint).
+    Doctor {
+        /// Also probe the PVE /version endpoint (read-only, free).
+        #[arg(long)]
+        net: bool,
+    },
     /// Daemon and PVE connection status (starts the daemon if needed).
     Status,
     /// Stop the running daemon.
@@ -148,6 +159,13 @@ pub enum ClusterCommand {
         #[arg(long)]
         status: Option<String>,
     },
+    /// List storages with per-node usage (the storage_list tool).
+    Storage,
+    /// Status and log tail of one task by UPID (the task_status tool).
+    Task {
+        /// The task UPID (from any long-running operation's reply).
+        upid: String,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -229,6 +247,109 @@ pub enum VmCommand {
         #[arg(long, default_value_t = true, action = clap::ArgAction::Set)]
         wait: bool,
     },
+    /// Manage guest snapshots (the snapshot_manage tool; dry-run until
+    /// --confirm on create/rollback/delete).
+    Snapshot {
+        vmid: u32,
+        /// list | create | rollback | delete.
+        #[arg(long)]
+        action: String,
+        /// Snapshot name (create/rollback/delete).
+        #[arg(long)]
+        name: Option<String>,
+        /// Optional description (create).
+        #[arg(long)]
+        description: Option<String>,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Historical metrics (RRD) for one guest (the vm_metrics tool).
+    Metrics {
+        vmid: u32,
+        /// hour | day | week | month | year.
+        #[arg(long)]
+        timeframe: Option<String>,
+    },
+    /// QGA read queries: ping | osinfo | interfaces (the vm_agent tool).
+    Agent {
+        vmid: u32,
+        /// ping | osinfo | interfaces.
+        #[arg(long)]
+        what: Option<String>,
+    },
+    /// Set guest config fields (the vm_config tool; dry-run until --confirm).
+    Config {
+        vmid: u32,
+        /// key=value pairs to set (repeat).
+        #[arg(long = "set", value_name = "KEY=VALUE")]
+        fields: Vec<String>,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Vzdump backups (the backup_manage tool; list, or run dry-run until
+    /// --confirm; restore creates a NEW vmid, never in-place).
+    Backup {
+        /// list | run | restore.
+        #[arg(long)]
+        action: String,
+        vmid: Option<u32>,
+        /// Storage to list on / back up to (default local).
+        #[arg(long)]
+        storage: Option<String>,
+        /// Archive volid (restore).
+        #[arg(long)]
+        archive: Option<String>,
+        /// New vmid for restore.
+        #[arg(long)]
+        new_vmid: Option<u32>,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Guest firewall rules (the firewall_manage tool; dry-run until
+    /// --confirm on create/delete).
+    Firewall {
+        vmid: u32,
+        /// list | create | delete.
+        #[arg(long)]
+        action: String,
+        /// ACCEPT | DROP | REJECT (create).
+        #[arg(long)]
+        action_rule: Option<String>,
+        /// in | out (create).
+        #[arg(long)]
+        ty: Option<String>,
+        /// Destination port (create).
+        #[arg(long)]
+        dport: Option<String>,
+        /// Protocol (create).
+        #[arg(long)]
+        proto: Option<String>,
+        /// Source filter (create).
+        #[arg(long)]
+        source: Option<String>,
+        /// Comment (create).
+        #[arg(long)]
+        comment: Option<String>,
+        /// Rule position (delete).
+        #[arg(long)]
+        pos: Option<i64>,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+    },
+    /// Run a shell command in an LXC container via the SSH channel
+    /// (the lxc_exec tool; dry-run until --confirm).
+    Exec {
+        vmid: u32,
+        #[arg(long)]
+        command: String,
+        /// Execute (without: dry-run plan).
+        #[arg(long)]
+        confirm: bool,
+    },
 }
 
 #[derive(clap::Subcommand)]
@@ -251,6 +372,130 @@ pub enum DaemonCommand {
 #[allow(clippy::disallowed_methods)]
 fn reply_bool(reply: &serde_json::Value, key: &str) -> bool {
     reply[key].as_bool().unwrap_or(false)
+}
+
+/// The tool <-> CLI verb map, embedded at build time (tools/verb-map.json).
+const VERB_MAP_JSON: &str = include_str!("../../../tools/verb-map.json");
+
+/// Agent-readable quick reference derived from the verb map — the three-face
+/// single source rendered for LLMs (quake-mcp --llms precedent).
+fn print_llms() {
+    let map: serde_json::Value = serde_json::from_str(VERB_MAP_JSON).expect("verb-map parses");
+    let entries = map["map"].as_object().expect("map object");
+    println!("# pve-mcp — tool <-> CLI verb map");
+    println!();
+    println!("MCP tool == CLI verb (same admin-plane route, same guardrails).");
+    println!("CLI runs against the local daemon; both faces share one tool surface (17 tools).");
+    println!();
+    for (tool, row) in entries {
+        println!("## {tool}");
+        println!();
+        println!("CLI: `{}`", row["cli"].as_str().unwrap_or("?"));
+        println!();
+    }
+    println!("## notes");
+    println!();
+    println!("- destructive ops need `--confirm` / `confirm=true` (dry-run otherwise)");
+    println!("- protected vmids are refused unconditionally (edit the config list first)");
+    println!(
+        "- daemon verbs: `pve-cli daemon status | stop`; container probe: `pve-mcp http-probe`"
+    );
+}
+
+/// Environment health check (quake-mcp doctor precedent): config loads,
+/// credentials present (never printed), daemon up, remote container
+/// reachable, optional network probe against the free /version endpoint.
+async fn run_doctor(net: bool) -> Result<()> {
+    let mut fail = 0;
+
+    // 1. Config (also proves credentials exist — never printed).
+    let config = match pve_core::config::Config::load(None) {
+        Ok(c) => {
+            let auth = if c.pve.token_pair().is_some() {
+                "token"
+            } else if c.pve.password_pair().is_some() {
+                "password"
+            } else {
+                "NONE"
+            };
+            println!("[ok] config: {} (auth: {auth})", c.pve.host);
+            c
+        }
+        Err(e) => {
+            println!("[fail] config: {e}");
+            println!("doctor: failures above");
+            return Ok(());
+        }
+    };
+    let protected = config.security.protected_vmids;
+    println!(
+        "[ok] security: tier {:?} | protected_vmids {:?}",
+        config.security.access_tier, protected
+    );
+
+    // 2. Local daemon (local mode only; remote mode reports absent).
+    if daemon::is_daemon_listening() {
+        println!("[ok] daemon: listening (local mode)");
+    } else {
+        println!("[info] daemon: not running (remote mode? the CLI needs local mode)");
+    }
+
+    // 3. Remote container healthz (if the config bind is not loopback).
+    let bind = config.server.http_bind.clone();
+    let host = bind.rsplit_once(':').map(|(h, _)| h).unwrap_or("127.0.0.1");
+    if host != "127.0.0.1" && host != "::1" && host != "localhost" {
+        let url = format!("http://{bind}/healthz");
+        let agent = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(3))
+            .build();
+        match agent.get(&url).call() {
+            Ok(r) if r.status() == 200 => println!("[ok] remote: {url} healthy"),
+            other => {
+                println!("[fail] remote: {url} -> {other:?}");
+                fail += 1;
+            }
+        }
+    } else {
+        println!("[info] remote: bind is loopback (local-mode config)");
+    }
+
+    // 4. Network probe (opt-in; free /version endpoint).
+    if net {
+        let origin = format!(
+            "https://{}:{}/api2/json/version",
+            config.pve.host, config.pve.port
+        );
+        let agent = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(5))
+            .build();
+        let mut req = agent.get(&origin);
+        if let Some((id, secret)) = config.pve.token_pair() {
+            req = req.set("Authorization", &format!("PVEAPIToken={id}={secret}"));
+        }
+        match req.call() {
+            Ok(r) => {
+                let body: serde_json::Value = r.into_json().unwrap_or_default();
+                println!(
+                    "[ok] net: PVE {} reachable",
+                    body["data"]["version"].as_str().unwrap_or("?")
+                );
+            }
+            Err(e) => {
+                println!("[fail] net: {origin} -> {e}");
+                fail += 1;
+            }
+        }
+    }
+
+    println!(
+        "{}",
+        if fail == 0 {
+            "doctor: all green"
+        } else {
+            "doctor: failures above"
+        }
+    );
+    Ok(())
 }
 
 fn pve_cli_invoked() -> bool {
@@ -285,6 +530,11 @@ async fn main() -> Result<()> {
             http::serve(cli.config, cli.http_port_file).await
         }
         Command::HttpProbe => run_http_probe(),
+        Command::Llms => {
+            print_llms();
+            Ok(())
+        }
+        Command::Doctor { net } => run_doctor(net).await,
         Command::Install { dir } => {
             run_install(dir, false, UpdateSource::Local(std::env::current_exe()?)).await
         }
@@ -400,6 +650,44 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                 }),
             )
         }
+        PveCliVerb::Cluster {
+            command: ClusterCommand::Storage,
+        } => (
+            "storage_list",
+            json!({}),
+            Box::new(|r| {
+                let rows = r["storages"].as_array().cloned().unwrap_or_default();
+                let mut out = format!("{} storages:\n", r["count"].as_u64().unwrap_or(0));
+                for s in rows {
+                    out.push_str(&format!(
+                        "  {:<14} {:<8} total {}GB used {}GB ({})\n",
+                        s["storage"].as_str().unwrap_or("?"),
+                        s["ty"].as_str().unwrap_or("?"),
+                        s["total_gb"].as_u64().unwrap_or(0),
+                        s["used_gb"].as_u64().unwrap_or(0),
+                        s["content"].as_str().unwrap_or(""),
+                    ));
+                }
+                if let Some(hint) = r["hint"].as_str() {
+                    out.push_str(&format!("hint: {hint}\n"));
+                }
+                out
+            }),
+        ),
+        PveCliVerb::Cluster {
+            command: ClusterCommand::Task { upid },
+        } => (
+            "task_status",
+            json!({"upid": upid}),
+            Box::new(|r| {
+                format!(
+                    "task {}: {} {}",
+                    r["upid"].as_str().unwrap_or("?"),
+                    r["status"].as_str().unwrap_or("?"),
+                    r["exitstatus"].as_str().unwrap_or(""),
+                )
+            }),
+        ),
         PveCliVerb::Vm {
             command: VmCommand::Status { vmid },
         } => (
@@ -551,6 +839,320 @@ async fn run_cli_verb(config: Option<PathBuf>, json: bool, verb: PveCliVerb) -> 
                         r["exitcode"].as_i64().unwrap_or(-1),
                         r["out"].as_str().unwrap_or(""),
                         r["err"].as_str().unwrap_or(""),
+                    )
+                }
+            }),
+        ),
+        PveCliVerb::Vm {
+            command:
+                VmCommand::Snapshot {
+                    vmid,
+                    action,
+                    name,
+                    description,
+                    confirm,
+                },
+        } => {
+            let mut params = json!({"vmid": vmid, "action": action, "confirm": confirm});
+            if let Some(n) = name {
+                params["name"] = json!(n);
+            }
+            if let Some(d) = description {
+                params["description"] = json!(d);
+            }
+            (
+                "snapshot_manage",
+                params,
+                Box::new(|r| {
+                    let result = &r["result"];
+                    if result["snapshots"].is_array() {
+                        let rows = result["snapshots"].as_array().cloned().unwrap_or_default();
+                        let mut out =
+                            format!("{} snapshots:\n", result["count"].as_u64().unwrap_or(0));
+                        for s in rows {
+                            out.push_str(&format!(
+                                "  {:<20} created {} (vmstate {})\n",
+                                s["name"].as_str().unwrap_or("?"),
+                                s["snaptime"].as_i64().unwrap_or(0),
+                                reply_bool(&s, "has_vmstate"),
+                            ));
+                        }
+                        if let Some(hint) = result["hint"].as_str() {
+                            out.push_str(&format!("hint: {hint}\n"));
+                        }
+                        return out;
+                    }
+                    let dry = &result["plan"];
+                    if reply_bool(result, "dry_run") || dry.is_object() {
+                        format!(
+                            "dry-run: {} snapshot {} on vmid {} — pass --confirm to execute",
+                            dry["action"].as_str().unwrap_or("?"),
+                            dry["name"].as_str().unwrap_or(""),
+                            result["vmid"].as_u64().unwrap_or(0),
+                        )
+                    } else {
+                        format!(
+                            "{} snapshot {}: ok={} exit={}",
+                            result["action"].as_str().unwrap_or("?"),
+                            result["name"].as_str().unwrap_or(""),
+                            reply_bool(result, "ok"),
+                            result["exitstatus"].as_str().unwrap_or(""),
+                        )
+                    }
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command: VmCommand::Metrics { vmid, timeframe },
+        } => {
+            let mut params = json!({"vmid": vmid});
+            if let Some(tf) = timeframe {
+                params["timeframe"] = json!(tf);
+            }
+            (
+                "vm_metrics",
+                params,
+                Box::new(|r| {
+                    let rows = r["data"].as_array().cloned().unwrap_or_default();
+                    let mut out = format!("{} points:\n", r["points"].as_u64().unwrap_or(0));
+                    for p in rows.iter().take(12) {
+                        out.push_str(&format!(
+                            "  cpu {} mem {} netin {} netout {}\n",
+                            p["cpu"].as_f64().unwrap_or(0.0),
+                            p["mem"].as_u64().unwrap_or(0),
+                            p["netin"].as_u64().unwrap_or(0),
+                            p["netout"].as_u64().unwrap_or(0),
+                        ));
+                    }
+                    out
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command: VmCommand::Agent { vmid, what },
+        } => {
+            let mut params = json!({"vmid": vmid});
+            if let Some(w) = what {
+                params["what"] = json!(w);
+            }
+            (
+                "vm_agent",
+                params,
+                Box::new(|r| {
+                    let result = &r["result"];
+                    if let Some(os) = result["osinfo"].as_object() {
+                        format!(
+                            "{} {} (kernel {})",
+                            os["name"].as_str().unwrap_or("?"),
+                            os["version"].as_str().unwrap_or(""),
+                            os["kernel-version"].as_str().unwrap_or(""),
+                        )
+                    } else if result["ping"].is_object() {
+                        "agent reachable".to_string()
+                    } else if let Some(ifaces) = result["interfaces"].as_array() {
+                        let mut out = format!("{} interfaces:\n", ifaces.len());
+                        for i in ifaces {
+                            out.push_str(&format!(
+                                "  {:<12} {}\n",
+                                i["name"].as_str().unwrap_or("?"),
+                                i["hardware-address"].as_str().unwrap_or(""),
+                            ));
+                        }
+                        out
+                    } else {
+                        serde_json::to_string(result).unwrap_or_default()
+                    }
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command:
+                VmCommand::Config {
+                    vmid,
+                    fields,
+                    confirm,
+                },
+        } => {
+            let mut obj = serde_json::Map::new();
+            for f in fields {
+                let (k, v) = f.split_once('=').unwrap_or((f.as_str(), ""));
+                obj.insert(k.to_string(), json!(v));
+            }
+            (
+                "vm_config",
+                json!({"vmid": vmid, "fields": obj, "confirm": confirm}),
+                Box::new(|r| {
+                    let result = &r["result"];
+                    if reply_bool(result, "dry_run") {
+                        format!(
+                            "dry-run: set {} fields on vmid {} — pass --confirm to execute",
+                            result["plan"]["fields"].as_u64().unwrap_or(0),
+                            result["plan"]["vmid"].as_u64().unwrap_or(0),
+                        )
+                    } else {
+                        format!(
+                            "config applied: {:?}",
+                            result["applied"].as_array().cloned().unwrap_or_default(),
+                        )
+                    }
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command:
+                VmCommand::Backup {
+                    action,
+                    vmid,
+                    storage,
+                    archive,
+                    new_vmid,
+                    confirm,
+                },
+        } => {
+            let mut params = json!({"action": action, "confirm": confirm});
+            if let Some(v) = vmid {
+                params["vmid"] = json!(v);
+            }
+            if let Some(s) = storage {
+                params["storage"] = json!(s);
+            }
+            if let Some(a) = archive {
+                params["archive"] = json!(a);
+            }
+            if let Some(n) = new_vmid {
+                params["new_vmid"] = json!(n);
+            }
+            (
+                "backup_manage",
+                params,
+                Box::new(|r| {
+                    let result = &r["result"];
+                    if result["backups"].is_array() {
+                        let rows = result["backups"].as_array().cloned().unwrap_or_default();
+                        let mut out =
+                            format!("{} backups:\n", result["count"].as_u64().unwrap_or(0));
+                        for b in rows {
+                            out.push_str(&format!(
+                                "  {} ({} GB)\n",
+                                b["volid"].as_str().unwrap_or("?"),
+                                b["size"].as_u64().unwrap_or(0) / 1024 / 1024 / 1024,
+                            ));
+                        }
+                        if let Some(hint) = result["hint"].as_str() {
+                            out.push_str(&format!("hint: {hint}\n"));
+                        }
+                        return out;
+                    }
+                    if reply_bool(result, "dry_run") {
+                        format!(
+                            "dry-run: {} {} on vmid {} — pass --confirm to execute",
+                            result["plan"]["action"].as_str().unwrap_or("?"),
+                            result["plan"]["archive"].as_str().unwrap_or("to storage"),
+                            result["plan"]["vmid"].as_u64().unwrap_or(0),
+                        )
+                    } else {
+                        format!(
+                            "restore vmid {}: ok={} exit={}",
+                            result["new_vmid"].as_u64().unwrap_or(0),
+                            reply_bool(result, "ok"),
+                            result["exitstatus"].as_str().unwrap_or(""),
+                        )
+                    }
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command:
+                VmCommand::Firewall {
+                    vmid,
+                    action,
+                    action_rule,
+                    ty,
+                    dport,
+                    proto,
+                    source,
+                    comment,
+                    pos,
+                    confirm,
+                },
+        } => {
+            let mut params = json!({"vmid": vmid, "action": action, "confirm": confirm});
+            for (k, v) in [
+                ("action_rule", action_rule),
+                ("ty", ty),
+                ("dport", dport),
+                ("proto", proto),
+                ("source", source),
+                ("comment", comment),
+            ] {
+                if let Some(v) = v {
+                    params[k] = json!(v);
+                }
+            }
+            if let Some(p) = pos {
+                params["pos"] = json!(p);
+            }
+            (
+                "firewall_manage",
+                params,
+                Box::new(|r| {
+                    let result = &r["result"];
+                    if result["rules"].is_array() {
+                        let rows = result["rules"].as_array().cloned().unwrap_or_default();
+                        let mut out = format!("{} rules:\n", result["count"].as_u64().unwrap_or(0));
+                        for rule in rows {
+                            out.push_str(&format!(
+                                "  pos {} {} {} {} {} {}\n",
+                                rule["pos"].as_i64().unwrap_or(0),
+                                rule["action"].as_str().unwrap_or("?"),
+                                rule["type"].as_str().unwrap_or(""),
+                                rule["dport"].as_str().unwrap_or(""),
+                                rule["proto"].as_str().unwrap_or(""),
+                                rule["comment"].as_str().unwrap_or(""),
+                            ));
+                        }
+                        return out;
+                    }
+                    if reply_bool(result, "dry_run") {
+                        format!(
+                            "dry-run: firewall {} on vmid {} — pass --confirm to execute",
+                            result["plan"]["action"].as_str().unwrap_or("?"),
+                            result["plan"]["vmid"].as_u64().unwrap_or(0),
+                        )
+                    } else {
+                        format!(
+                            "firewall {}: vmid {}",
+                            result["action"].as_str().unwrap_or("?"),
+                            result["vmid"].as_u64().unwrap_or(0),
+                        )
+                    }
+                }),
+            )
+        }
+        PveCliVerb::Vm {
+            command:
+                VmCommand::Exec {
+                    vmid,
+                    command,
+                    confirm,
+                },
+        } => (
+            "lxc_exec",
+            json!({"vmid": vmid, "command": command, "confirm": confirm}),
+            Box::new(|r| {
+                let result = &r["result"];
+                if reply_bool(result, "dry_run") {
+                    format!(
+                        "dry-run: exec {:?} in vmid {} — pass --confirm to execute",
+                        result["plan"]["command"].as_str().unwrap_or("?"),
+                        result["plan"]["vmid"].as_u64().unwrap_or(0),
+                    )
+                } else {
+                    format!(
+                        "exit {}: {}{}",
+                        result["exit"].as_i64().unwrap_or(-1),
+                        result["stdout"].as_str().unwrap_or(""),
+                        result["stderr"].as_str().unwrap_or(""),
                     )
                 }
             }),
