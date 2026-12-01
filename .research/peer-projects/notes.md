@@ -29,11 +29,16 @@
 | 8 | **双语言 SDK** | vuln-db | pve-mcp 消费者就是 agent（MCP）与人（CLI），无程序写面需求 | 不吸收（形态不符） |
 | 9 | **`mcp2cli` 消费形态**（把 pve-mcp 远程 MCP 转命令工具供第三方 shell 用） | vuln-db 的 mcp2cli 模式 | vulnforge 的 pi 已经用 `pve-cli`（本地模式）打靶；远程 MCP + mcp2cli 可让**无 pve-cli 安装的机器**获得同能力 | 低验证成本（mcp2cli --url 指向 lan-linux 容器即通，现有 Bearer 已支持 headers 注入——正是本 fork 加的特性） |
 
-## 快速验证（#9 当场可试）
+## 快速验证（#9 当场可试 → 已复验 2026-12-01）
 
-```sh
-mcp2cli --url http://192.168.88.12:8766/mcp --header "Authorization: Bearer <token>" ls
-```
+配置就位（`%APPDATA%/tsok/mcp2cli/config/configs/pve-mcp.yaml`，headers 注入 Bearer），`mcp2cli use pve-mcp` 切换。复验结果（mcp2cli v0.3.0，fork d9047a4）：
+
+- `mcp2cli pve-mcp ls` → 17 工具全列（含 typed flags 从 MCP schema 派生）✓
+- `mcp2cli pve-mcp cluster_status` / `vm_list` → 真数据 ✓
+- `mcp2cli pve-mcp vm_agent_exec --vmid 106 --command echo --args recheck --arg-json confirm=true` → `exitcode 0, out "recheck"` ✓（写面经 token ACL 也通）
+- hint 面透传 ✓（storage_list / snapshot_list 的 ACL hint 原样到达 CLI 消费者）
+- **用法要点**：标量参数走原生 flags（`--vmid 106`）；布尔须经 `--arg-json confirm=true`（`--confirm true` 会以 string 到达，反序列化拒——类型保真设计）
+- **注意**：`help` 不是全局命令（要先 `use <name>`），两态命令 = `mcp2cli <config> <tool> [flags]`
 
 ## 引用
 
