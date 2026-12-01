@@ -4,6 +4,20 @@
 
 ## [Unreleased]
 
+## [0.2.5] — 2026-12-01
+
+### Added
+
+- **三面同源**（四仓互学吸收，quake-mcp 先例）：`tools/verb-map.json` 成为 MCP 工具 ↔ CLI 动词映射正本；system-lint 第 12 检查对拍 mcp.rs 与 main.rs 双面（工具/动词漂移即红——agent-exec 漏即此类）
+- **CLI 动词补齐 9 个**：`cluster storage` / `cluster task` / `vm snapshot` / `vm metrics` / `vm agent` / `vm config` / `vm backup` / `vm firewall` / `vm exec`——CLI 与 MCP 16 工具真 1:1
+- **`pve-mcp llms`**：verb-map 派生的 agent 速查面（一屏工具↔动词映射）
+- **`pve-mcp doctor [--net]`**：环境五点体检（config/凭据种类/安全档/本地 daemon/远程容器 healthz，`--net` 免费探活 /version）
+- system-lint 第 13 检查：CHANGELOG 版本 ↔ Cargo.toml 同步（红绿验证）
+
+### 验证
+
+- **mcp2cli 消费形态复验通过**（v0.3.0）：17 工具发现 + 读/写路由真数据 + hint 透传；标量走原生 flags、布尔走 `--arg-json`（类型保真）
+
 ## [0.2.4] — 2026-11-30
 
 ### Fixed
@@ -85,7 +99,8 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.4...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.5...HEAD
+[0.2.5]: https://github.com/raystyle/pve-mcp/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/raystyle/pve-mcp/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...v0.2.3
 [0.2.2]: https://github.com/raystyle/pve-mcp/compare/v0.2.1...v0.2.2
