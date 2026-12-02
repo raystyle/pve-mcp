@@ -70,3 +70,19 @@ jobs:
 
       - name: Asset-graph consistency
         run: node tools/system-lint.mjs
+
+  # Dockerfile smoke build (gh-mcp ci precedent): catches multi-stage
+  # regressions before the release pipeline is the first to find them.
+  docker:
+    name: docker build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: pve-mcp:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

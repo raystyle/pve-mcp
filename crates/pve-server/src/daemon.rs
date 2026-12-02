@@ -412,7 +412,21 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
     let method = request.get("method")?.as_str()?.to_string();
     let id = request.get("id").cloned();
     let params = request.get("params").cloned().unwrap_or(Value::Null);
+    handle_admin_method(method, id, params, state)
+}
+
+/// One span + one counter per admin request: every tool call from every
+/// consumption form (stdio, HTTP, CLI verbs) funnels through here, so
+/// this is THE key request path for fleet telemetry.
+#[tracing::instrument(name = "pve_mcp_admin_request", level = "info", skip_all, fields(method = %method))]
+fn handle_admin_method(
+    method: String,
+    id: Option<Value>,
+    params: Value,
+    state: &Arc<AdminState>,
+) -> Option<String> {
     let started = std::time::Instant::now();
+    crate::observe::count_request(&method);
     // Wrapped in an IIFE so write arms can use `?` and `return Err` while
     // the outer function keeps its Option<String> contract.
     let result: std::result::Result<Value, String> = (|| match method.as_str() {
@@ -1487,13 +1501,20 @@ fn handle_admin(request: Value, state: &Arc<AdminState>) -> Option<String> {
             let _ = std::fs::remove_file(port_dir().join("daemon.lock"));
             std::thread::spawn(|| {
                 std::thread::sleep(Duration::from_millis(150));
+                // Flush buffered OTLP data before the hard exit, or the
+                // last batch (including this very stop request's span) is
+                // lost (fleet pitfall, mymcp docs/openobserve.md).
+                crate::observe::shutdown();
                 std::process::exit(0);
             });
             Ok(json!({"stopping": true}))
         }
         other => Err(format!("unknown method: {other}")),
     })();
-    tracing::debug!(method = %method, elapsed_ms = started.elapsed().as_millis(), "admin request");
+    tracing::debug!(elapsed_ms = started.elapsed().as_millis(), "admin request");
+    if result.is_err() {
+        crate::observe::count_error(&method);
+    }
     let payload = match result {
         Ok(value) => json!({"id": id, "result": value}),
         Err(err) => json!({"id": id, "error": err}),
@@ -1567,6 +1588,9 @@ fn guest_guard(
 // ---------------------------------------------------------------------------
 
 pub fn run_daemon(config_path: Option<PathBuf>, force_port_dir: Option<PathBuf>) -> Result<()> {
+    // First statement: the subscriber must exist before any tracing call,
+    // and telemetry-off must still install the plain stderr fallback.
+    crate::observe::init_from_env();
     let config = Config::load(config_path.as_deref())?;
     let dir = force_port_dir.unwrap_or_else(port_dir);
 
@@ -1576,7 +1600,11 @@ pub fn run_daemon(config_path: Option<PathBuf>, force_port_dir: Option<PathBuf>)
 
     let (ready, client) = bound.connect()?;
     tracing::info!(dir = %dir.display().to_string(), "daemon ready");
-    ready.serve(listener, client)
+    let result = ready.serve(listener, client);
+    // Reached only when the accept loop dies; the healthy stop path exits
+    // via the "stop" admin arm (which flushes on its own).
+    crate::observe::shutdown();
+    result
 }
 
 #[cfg(test)]

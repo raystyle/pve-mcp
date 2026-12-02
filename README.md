@@ -169,6 +169,22 @@ Host 端（Claude Code 项目级）：
 }
 ```
 
+## 遥测（可选，env 门控）
+
+对齐 LAN MCP fleet 标准（共享 OpenObserve；参考 mymcp 仓 `docs/openobserve.md`）。默认关闭、零开销：不设 `OTEL_EXPORTER_OTLP_ENDPOINT` 即无任何网络行为。设后 daemon / stdio / http 三个长驻形态向 OpenObserve 上报三信号：
+
+- **trace**：每个工具调用一条 span（daemon 汇点 `pve_mcp_admin_request` 带 method 字段；桥侧 `pve_mcp_tool_call`）
+- **metrics**：`pve_mcp_admin_requests` / `pve_mcp_admin_errors` 计数器（按 method 打标签）
+- **logs**：tracing 事件经 OTLP 落库（`RUST_LOG` 控制级别）
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://<lan-linux>:5080/api/default"
+export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic <token>"   # 空格写成 %20
+export OTEL_SERVICE_NAME="pve-mcp"
+```
+
+边界：`http-probe` 与一次性 CLI 动词不初始化遥测（容器 HEALTHCHECK 每 30s 起进程，必须纯读）；Windows 本地模式的 daemon 经 WMI 拉起、不继承会话环境变量，OTEL 变量须设在机器级。
+
 ## 开发
 
 ```bash
@@ -176,7 +192,7 @@ just ci          # 完整门：fmt → clippy -D warnings → nextest → doc te
 cargo test -p pve-core
 ```
 
-67 测试（纯函数 + daemon e2e + mock-PVE TLS 集成套件）；三平台 CI（windows/ubuntu/macos-latest）；`v*` tag 触发发布。
+88 测试（纯函数 + daemon e2e + mock-PVE TLS 集成套件）；三平台 CI（windows/ubuntu/macos-latest）+ docker 构建冒烟；`v*` tag 触发发布（先测试后推镜像，GHCR semver 标签）。
 
 ## License
 

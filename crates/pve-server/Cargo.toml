@@ -28,6 +28,18 @@ anyhow = { workspace = true }
 thiserror = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
+# Fleet telemetry (OpenObserve): direct dependencies, no feature gate —
+# the env gate is the runtime switch (same choice as vuln-db-server; see
+# mymcp docs/openobserve.md). reqwest-BLOCKING-client is load-bearing:
+# the PeriodicReader exports from its own thread with no Tokio reactor,
+# where an async client panics and metrics silently never ship
+# (vuln-db-server 45743b9, verified fix). Resolves to rustls (no
+# openssl) so the slim Debian image still builds.
+opentelemetry = "0.32"
+opentelemetry_sdk = "0.32"
+opentelemetry-otlp = { version = "0.32", default-features = false, features = ["trace", "metrics", "logs", "http-proto", "reqwest-blocking-client"] }
+opentelemetry-appender-tracing = "0.32"
+tracing-opentelemetry = "0.33"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.55"

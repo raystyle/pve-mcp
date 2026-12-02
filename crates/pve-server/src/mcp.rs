@@ -559,6 +559,9 @@ impl PveMcpServer {
 
 /// Forward a tool call to the daemon admin plane and wrap the reply.
 /// Cold-start tolerant: no daemon listening → spawn one, wait for ready.
+/// One span per MCP tool call (bridge side; the daemon adds its own
+/// admin_request span at the execution sink).
+#[tracing::instrument(name = "pve_mcp_tool_call", level = "info", skip_all, fields(tool = %method))]
 async fn forward(
     config_path: Option<std::path::PathBuf>,
     method: &str,
@@ -602,18 +605,14 @@ impl ServerHandler for PveMcpServer {
 /// ensure the daemon is up BEFORE the MCP handshake — the first tool
 /// call must never pay the cold start inside initialize.
 pub async fn serve_stdio(config_path: Option<std::path::PathBuf>) -> anyhow::Result<()> {
-    // Logs to stderr only; stdout carries MCP.
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into()),
-        )
-        .with_writer(std::io::stderr)
-        .with_ansi(false)
-        .init();
+    // Telemetry-off installs a stderr-only fmt subscriber (stdout carries
+    // MCP); telemetry-on adds the OTLP layers on the same stderr sink.
+    crate::observe::init_from_env();
 
     crate::daemon::ensure_daemon(config_path.as_deref())?;
     let server = PveMcpServer::with_config_path(config_path);
     let service = serve_server(server, (tokio::io::stdin(), tokio::io::stdout())).await?;
     service.waiting().await?;
+    crate::observe::shutdown();
     Ok(())
 }

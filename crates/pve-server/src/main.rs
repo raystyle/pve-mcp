@@ -11,6 +11,7 @@ mod client_bridge;
 mod daemon;
 mod http;
 mod mcp;
+mod observe;
 
 use std::path::PathBuf;
 

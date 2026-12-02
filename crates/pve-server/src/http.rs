@@ -18,6 +18,7 @@ pub async fn serve(
     config_path: Option<std::path::PathBuf>,
     port_file: Option<std::path::PathBuf>,
 ) -> anyhow::Result<()> {
+    crate::observe::init_from_env();
     let config = pve_core::config::Config::load(config_path.as_deref())?;
     let bind = config.server.http_bind.clone();
     let token = config.server.http_token.clone();
@@ -67,6 +68,7 @@ pub async fn serve(
             let _ = tokio::signal::ctrl_c().await;
         })
         .await?;
+    crate::observe::shutdown();
     Ok(())
 }
 

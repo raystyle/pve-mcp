@@ -13,8 +13,49 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # Tests before any artifact ships (gh-mcp release precedent): a failing
+  # gate must block the image, not race it.
+  tests-first:
+    name: tests gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+
+      - name: Cache cargo registry and target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: release-test-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: release-test-cargo-
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (warnings denied)
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Tests (nextest)
+        run: cargo nextest run --workspace
+
+      - name: Doc tests
+        run: cargo test --doc --workspace
+
   build:
     name: build (${{ matrix.target }})
+    needs: tests-first
     strategy:
       fail-fast: false
       matrix:
@@ -71,8 +112,9 @@ jobs:
             dist/*.sha256
           generate_release_notes: true
 
-  docker:
+  image:
     name: image (ghcr)
+    needs: tests-first
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -84,11 +126,34 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # semver tags from the v* tag (gh-mcp release precedent): 0.2.6 ->
+      # 0.2.6, 0.2, 0 and latest. The fleet compose pins the minor tag;
+      # watchtower follows within its interval.
+      - name: Image metadata (semver tags)
+        uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ghcr.io/raystyle/pve-mcp
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=semver,pattern={{major}}
+            type=raw,value=latest
+
       - name: Build and push image
         uses: docker/build-push-action@v6
         with:
           context: .
+          # linux/amd64 only for now: the daemon + admin plane are
+          # thread-per-connection std code, no tokio reactor tricks, so
+          # the build itself cross-compiles fine — but arm64 is untested
+          # against a real PVE endpoint and unexercised in this fleet.
+          # Add `linux/arm64` (+ docker/setup-qemu-action@v3) when an
+          # arm64 host joins; multi-arch tag pushes rewrite the tag, so
+          # only flip the switch on a version bump, never retroactively.
+          platforms: linux/amd64
           push: true
-          tags: |
-            ghcr.io/raystyle/pve-mcp:latest
-            ghcr.io/raystyle/pve-mcp:${{ github.ref_name }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
