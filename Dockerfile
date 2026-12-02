@@ -1,6 +1,6 @@
 # pve-mcp image: remote-mode MCP server (streamable HTTP + bearer gate).
 # Build context = repo root. The image carries ONE job: `pve-mcp http`,
-# config mounted read-only at /etc/pve-mcp/pve-mcp.toml.
+# config mounted read-only at /config/pve-mcp.toml.
 #
 # Multi-stage: chef layer caches workspace deps (cargo-chef pattern), the
 # runtime stage ships a static glibc binary on a slim Debian base. No shell
@@ -34,8 +34,10 @@ RUN apt-get update \
     && mkdir /data && chown pve-mcp /data
 COPY --from=build /app/target/release/pve-mcp /usr/local/bin/pve-mcp
 USER pve-mcp
+# Fleet mount standard (ohmymcp): config files at /config (ro), persistent
+# state at /data, secrets via env_file. Same layout as the sibling images.
 ENV PVE_MCP_HOME=/data \
-    PVE_MCP_CONFIG=/etc/pve-mcp/pve-mcp.toml
+    PVE_MCP_CONFIG=/config/pve-mcp.toml
 EXPOSE 8766
 # Bearer-gated /mcp stays closed to probes; /healthz is the probe surface.
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \

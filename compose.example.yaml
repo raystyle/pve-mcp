@@ -26,7 +26,8 @@ services:
     volumes:
       # Connection config (token secret for the PVE cluster, bearer token
       # for /mcp): never baked into the image.
-      - ./pve-mcp-container.toml:/etc/pve-mcp/pve-mcp.toml:ro
+      # Fleet mount standard: config at /config (ro), state at /data.
+      - ./pve-mcp-container.toml:/config/pve-mcp.toml:ro
     # Optional fleet telemetry (shared OpenObserve): env-gated, off when
     # the endpoint var is absent. Point at the LAN mymcp fleet standard
     # (see that repo's docs/openobserve.md) — e.g. via an env_file holding
