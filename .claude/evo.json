@@ -1,0 +1,85 @@
+{
+  "$comment": "evo 工具配置(harness-call,2026-12-03 clean 第二役迁移):edges 从 tools/system-graph.mjs 平移;relations 对照 harness-plugins 仓形。",
+  "edges": [
+    {
+      "src": "REVIEW.md",
+      "dst": ".claude/agents/reviewer.md",
+      "why": "reviewer 引用正本三档分级"
+    },
+    {
+      "src": "REVIEW.md",
+      "dst": ".claude/rules",
+      "why": "规则条目与正本档位互链"
+    },
+    {
+      "src": ".claude/rules/skill-authoring.md",
+      "dst": ".claude/skills",
+      "why": "skill 标准形正本"
+    },
+    {
+      "src": "crates/pve-server/src/mcp.rs",
+      "dst": "README.md",
+      "why": "MCP 工具面增减 → README 工具表"
+    },
+    {
+      "src": "crates/pve-core/src/config.rs",
+      "dst": "pve-mcp.toml.example",
+      "why": "配置字段增减 → 示例（lint config-example-sync 管 example↔struct；此边管 struct 滞后）"
+    },
+    {
+      "src": "pve-mcp.toml.example",
+      "dst": "README.md",
+      "why": "示例字段变更 → README 配置节"
+    },
+    {
+      "src": "crates",
+      "dst": ".claude/rules/rust-dev.md",
+      "why": "新踩坑进战史坑表（坑表只增不减）"
+    },
+    {
+      "src": "tools/system-lint.mjs",
+      "dst": "justfile",
+      "why": "检查面增减 → gate recipe 说明"
+    },
+    {
+      "src": ".ad_records",
+      "dst": "CLAUDE.md",
+      "why": "ADR 进度演进 → 当前状态节"
+    },
+    {
+      "src": ".claude/skills",
+      "dst": ".claude/README.md",
+      "why": "skill 域增减 → 资产分工表行"
+    }
+  ],
+  "lint": {
+    "relations": [
+      {
+        "kind": "markdown_links",
+        "why": "md 相对链接可解析",
+        "include": [
+          "README.md",
+          "CLAUDE.md",
+          "docs/**/*.md",
+          ".ad_records/**/*.md"
+        ]
+      },
+      {
+        "kind": "agent_context",
+        "why": "CLAUDE.md 健康度",
+        "context_files": [
+          "CLAUDE.md"
+        ]
+      },
+      {
+        "kind": "adr_structure",
+        "why": "ADR 结构门",
+        "dir": ".ad_records"
+      },
+      {
+        "kind": "rules_paths",
+        "why": "rules frontmatter paths 域"
+      }
+    ]
+  }
+}

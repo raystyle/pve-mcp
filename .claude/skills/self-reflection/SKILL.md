@@ -9,21 +9,21 @@ description: 会话自省与递归自进化流程：三源分析（历史对话 
 
 ## 输入（三源）
 
-- **源 1 历史对话**：`.claude/sessions/<id>.jsonl`。**第 0 步先同步**：`node tools/archive-sessions.mjs`（增量归档；SessionEnd hook 依赖会话真结束，进行中/异常退出的会话靠这一步补）
+- **源 1 历史对话**：`.claude/sessions/<id>.jsonl`。**第 0 步先同步**：`harness-call hook session-archive`（config 插件，增量归档补漏）
 - **源 2 git 轨迹**：`git log --stat` 逐文件修改轨迹、commit 密度、同文件跨 commit 反复改（= 写前没想清的返工信号）
 - **源 3 先例对照**：本地 `D:/repos/know-mcp`（架构先例）、`raystyle/pve-harness` rust 分支（功能先例，经 `gh api`）、gh-mcp 在线搜（同类实现写法对拍 / issue 与 PR 里的坑史）。本轮触及的域至少一轮在线搜；gh-mcp 不可达时降级仓内档，并在结论注明"本轮未在线搜"
 
 ## 步骤
 
 0. **loop/graph 联动基线**（红则先修，修完才可信本自省的"体系健康"结论）：
-   - `node tools/archive-sessions.mjs`（源 1 补漏）
+   - `harness-call hook session-archive`（源 1 补漏，config 插件）
    - `node tools/system-lint.mjs`（全绿才可采信）
-   - `node tools/system-graph.mjs health`（STALE 边 = 派生物滞后信号，逐条裁定：同步 / ignore 带理由——这些是**体系自己的未闭环账**，与行为修正模式同级进第 4 步裁定）
+   - `harness-call evo graph`（STALE 边 = 派生物滞后信号，逐条裁定：同步 / ignore 带理由——体系未闭环账，与行为修正模式同级进第 4 步裁定）
 
 1. **量化画像**（源 1，意图 trace）：
 
    ```bash
-   node tools/intent-trace.mjs <会话 id 或路径> --limit 10
+   harness-call evo trace .claude/sessions/<id>.jsonl --limit 10
    ```
 
    采集四组数：文件数 / 文件事件数 / 用户指令数（真实 prompt，剔除系统注入）/ 同文件反复编辑计数。同窗口二次自省只看增量。

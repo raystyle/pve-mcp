@@ -1,3 +1,10 @@
+---
+paths:
+  - "docs/**"
+  - ".ad_records/**"
+  - "README.md"
+---
+
 # 受控双语规范（文档 + 代码命名）
 
 > 参照 ASD-STE100（受控英语）、Microsoft Writing Style Guide（"one term, one concept"）、ruanyf/document-style-guide（中文技术文档写作）、W3C 中文排版需求。目标：降低跨 Agent 与人工审查的理解损耗；规范只约束**表达形式、术语、命名**，不替代事实核查与逻辑校验（归 /verify 与 REVIEW 独立审查）。
