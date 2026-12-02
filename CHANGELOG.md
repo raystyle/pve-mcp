@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.2.6] — 2026-12-02
+
 ### Added
 
 - **fleet 遥测（OpenObserve，env 门控零开销）**：`OTEL_EXPORTER_OTLP_ENDPOINT` 未设即无网络行为；设后 daemon/stdio/http 三长驻形态上报 trace（工具调用 span）/metrics（`pve_mcp_admin_requests`/`pve_mcp_admin_errors` 计数器）/logs（tracing 桥）三信号；退出前 flush；`http-probe` 与一次性动词不初始化（HEALTHCHECK 纯读约束）
@@ -12,6 +14,7 @@
 ### 部署运维
 
 - **release 流水线改造**：`v*` tag → 测试门（fmt/clippy/nextest/doc tests）先行，镜像推送依赖测试通过；GHCR 镜像改 metadata-action semver 标签（`0.2.6`/`0.2`/`0`/`latest`，编队 compose 钉 minor tag 用）+ buildx gha 缓存；amd64-only（arm64 待真实 arm64 宿主入编队再开，注明扩展路径）
+- **挂载标准对齐（ohmymcp data-mount 标准）**：容器内 config 挂点 `/etc/pve-mcp/pve-mcp.toml` → `/config/pve-mcp.toml`（`PVE_MCP_CONFIG` 同步改）。**远程部署须与宿主 compose 同步切换**（镜像与挂载点锁步）；本仓无持久化状态，`/data` 保持容器内临时层（单实例锁跨容器持久化会被拒——标准豁免已录 ohmymcp data-mount.md）
 
 ## [0.2.5] — 2026-12-01
 
