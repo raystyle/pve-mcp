@@ -8,6 +8,17 @@
 
 ### Added
 
+- **Fleet 遥测（OpenObserve OTLP）**：env 门控（不设 `OTEL_EXPORTER_OTLP_ENDPOINT` 即零开销）；span/counter 挂 admin 汇点；`reqwest-blocking-client` 定死（PeriodicReader 线程无 reactor，async client 静默不发货——vuln-db-server 45743b9 坑）
+- **发布线**：测试先行门（fmt/clippy/nextest/doc 全过才产工件）、GHCR semver 标签（`0.2.6`/`0.2`/`0`/`latest`，fleet compose 钉 minor tag）、buildx 缓存；镜像 amd64-only（arm64 加入待实机）
+
+### Changed
+
+- **容器配置挂点 `/etc/pve-mcp/` → `/config/`**（ohmymcp fleet 挂载标准：config ro /data 状态 /env secrets）；pve-mcp 无持久数据，配置文件是唯一挂载、属 `~/srv` 密钥域
+
+## [0.2.6] — 2026-12-02
+
+### Added
+
 - **fleet 遥测（OpenObserve，env 门控零开销）**：`OTEL_EXPORTER_OTLP_ENDPOINT` 未设即无网络行为；设后 daemon/stdio/http 三长驻形态上报 trace（工具调用 span）/metrics（`pve_mcp_admin_requests`/`pve_mcp_admin_errors` 计数器）/logs（tracing 桥）三信号；退出前 flush；`http-probe` 与一次性动词不初始化（HEALTHCHECK 纯读约束）
 - CI 补 docker 构建冒烟 job（gh-mcp 先例：多阶段 Dockerfile 回归在 CI 期抓获，不留给发布线）
 
@@ -111,7 +122,8 @@
 - **测试**：67 测试（纯函数 + mock-PVE TLS 集成 + daemon e2e）；三平台（windows/ubuntu/macos）同伴轮全绿
 - **CI/CD**：GitHub Actions 三平台矩阵检查门 + tag 触发发布（3 目标 tar.gz + sha256，无 macos-x64）
 
-[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.5...HEAD
+[Unreleased]: https://github.com/raystyle/pve-mcp/compare/v0.2.6...HEAD
+[0.2.6]: https://github.com/raystyle/pve-mcp/compare/v0.2.5...v0.2.6
 [0.2.5]: https://github.com/raystyle/pve-mcp/compare/v0.2.4...v0.2.5
 [0.2.4]: https://github.com/raystyle/pve-mcp/compare/v0.2.3...v0.2.4
 [0.2.3]: https://github.com/raystyle/pve-mcp/compare/v0.2.2...v0.2.3
