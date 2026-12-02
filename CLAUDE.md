@@ -43,5 +43,5 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **v0.2.6 发布中**（fleet 对齐批：OpenObserve 遥测 + 发布线测试门/semver 标签 + 挂载标准 `/config`）；发布线自动化：tag → 测试门 → GHCR semver 标签（`0.2.x`/`0.2`/`0`/`latest`）→ watchtower 自更新容器；镜像暂 amd64-only
 - 代码进度：17 工具全交付，CLI 16 动词真 1:1（verb-map 三面同源 + lint 对拍）；真实集群验收通过（PVE 9.2.21）；88 测试 + mock-PVE TLS 集成套件；fleet 遥测（OpenObserve OTLP，env 门控：不设 `OTEL_EXPORTER_OTLP_ENDPOINT` 零开销；MetricExporter 必须 reqwest-blocking-client——PeriodicReader 线程无 reactor，vuln-db-server 45743b9 实测坑）
 - 双模式运行中：本机三仓接远程（lan-linux 容器 + watchtower 自跟随）；本地模式由 `pve-mcp install`/`update` 承载（release 工件自更新）；mcp2cli 第三消费形态复验通过
-- 开发体系：四资产 + hooks 检查门（guard-dangerous / verify-evidence / adr-trigger；会话归档 = harness-plugins config 插件 SessionEnd hook）+ ADR + 独立审查 + system-lint（13 检查，仓专属保留）+ harness-call evo graph（loop × graph，边表 `.claude/evo.json`）；检查门 `just ci` = fmt → clippy → nextest + doc tests + system-lint + `harness-call evo lint/graph`
+- 开发体系：四资产 + 独立审查 + ADR + harness-call evo lint/graph（harness-plugins config 插件：13 类 relations 全覆盖原 system-lint 十查 + graph 边表 `.claude/evo.json`）;危险命令防线下放 settings.json permissions.deny。检查门 `just ci` = fmt → clippy → nextest + doc tests + evo lint + evo graph
 - 连接配置：本地 `pve-mcp.toml` / 容器 `pve-mcp-container.toml`（均 gitignored，模板各带 .example）：单节点 lan-pve（192.168.88.88:8006），token 主通道

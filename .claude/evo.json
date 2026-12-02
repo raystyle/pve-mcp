@@ -37,11 +37,6 @@
       "why": "新踩坑进战史坑表（坑表只增不减）"
     },
     {
-      "src": "tools/system-lint.mjs",
-      "dst": "justfile",
-      "why": "检查面增减 → gate recipe 说明"
-    },
-    {
       "src": ".ad_records",
       "dst": "CLAUDE.md",
       "why": "ADR 进度演进 → 当前状态节"
@@ -79,6 +74,103 @@
       {
         "kind": "rules_paths",
         "why": "rules frontmatter paths 域"
+      },
+      {
+        "kind": "term_rules",
+        "why": "受控术语(从 system-lint docs-terminology 平移):禁用近义词扫描,例外上下文放行",
+        "include": [
+          "README.md",
+          "CLAUDE.md",
+          "docs/**/*.md",
+          ".ad_records/**/*.md",
+          ".claude/**/*.md"
+        ],
+        "rules": [
+          {
+            "pattern": "门禁|闸门",
+            "term": "检查门",
+            "exception": ""
+          },
+          {
+            "pattern": "确认门",
+            "term": "护栏",
+            "exception": ""
+          },
+          {
+            "pattern": "单例锁",
+            "term": "单实例互斥",
+            "exception": ""
+          },
+          {
+            "pattern": "虚机",
+            "term": "虚拟机",
+            "exception": ""
+          },
+          {
+            "pattern": "危险操作",
+            "term": "破坏性操作",
+            "exception": ""
+          }
+        ]
+      },
+      {
+        "kind": "doc_gates_echo",
+        "why": "门描述文档提及 ci stage(原 gate-docs-alignment)",
+        "docs": [
+          "README.md",
+          ".claude/rules/rust-dev.md",
+          ".claude/skills/verify/SKILL.md"
+        ],
+        "must_mention": [
+          "just ci",
+          "clippy",
+          "nextest"
+        ]
+      },
+      {
+        "kind": "struct_field_documented",
+        "why": "config 字段必见于示例(原 config-example-sync)",
+        "source": "crates/pve-core/src/config.rs",
+        "target": "pve-mcp.toml.example",
+        "skip_fields": [
+          "fn",
+          "struct",
+          "enum"
+        ]
+      },
+      {
+        "kind": "doc_gates_echo",
+        "why": "README 工具表抽查关键工具名(原 tool-surface-parity 通用化)",
+        "doc": "README.md",
+        "docs": [
+          "README.md"
+        ],
+        "must_mention": [
+          "vm_power",
+          "vm_create",
+          "lxc_exec",
+          "snapshot_manage",
+          "backup_manage"
+        ]
+      },
+      {
+        "kind": "dir_index_parity",
+        "why": "research 目录与索引对账(原 research-feature-alignment)",
+        "dir": ".research",
+        "index": ".research/README.md"
+      },
+      {
+        "kind": "hook_shape",
+        "why": "settings 引用的 hook 文件存在(原 hook-shape)"
+      },
+      {
+        "kind": "project_skills_shape",
+        "why": "项目 skills frontmatter(原 skill-shape)"
+      },
+      {
+        "kind": "secret_untracked",
+        "why": "秘密配置不进 git(原 credential-redline)",
+        "file": "pve-mcp.toml"
       }
     ]
   }

@@ -17,7 +17,7 @@ description: 会话自省与递归自进化流程：三源分析（历史对话 
 
 0. **loop/graph 联动基线**（红则先修，修完才可信本自省的"体系健康"结论）：
    - `harness-call hook session-archive`（源 1 补漏，config 插件）
-   - `node tools/system-lint.mjs`（全绿才可采信）
+   - `harness-call evo lint`（六面全绿才可采信,原 system-lint 十三查已吸收为 relations）
    - `harness-call evo graph`（STALE 边 = 派生物滞后信号，逐条裁定：同步 / ignore 带理由——体系未闭环账，与行为修正模式同级进第 4 步裁定）
 
 1. **量化画像**（源 1，意图 trace）：
