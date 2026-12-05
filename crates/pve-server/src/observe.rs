@@ -133,6 +133,8 @@ pub fn init_from_env() {
 /// Plain stderr logging for the telemetry-off path (same shape the stdio
 /// bridge used to install itself; centralized here so no call site can
 /// double-install a global subscriber).
+/// Telemetry-off path keeps the quiet `warn` default: stderr stays clean
+/// when the operator opted out of observability.
 fn install_fallback_subscriber() {
     let filter =
         tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into());
@@ -146,6 +148,11 @@ fn install_fallback_subscriber() {
 
 /// Registry with the OTLP layers plus the stderr fmt layer. `try_init`:
 /// a second global subscriber is a wiring bug, not a crash.
+///
+/// Default filter is `info`, not `warn`: the request span
+/// `pve_mcp_admin_request` is info-level, and telemetry being ON means
+/// those spans are wanted — a warn default would silently drop them and
+/// leave the traces face empty. `RUST_LOG` still overrides.
 fn install_registry(
     tracer: opentelemetry_sdk::trace::Tracer,
     logger_provider: &SdkLoggerProvider,
@@ -153,7 +160,7 @@ fn install_registry(
     use tracing_subscriber::layer::SubscriberExt as _;
     use tracing_subscriber::util::SubscriberInitExt as _;
     let filter =
-        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "warn".into());
+        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into());
     let registry = tracing_subscriber::registry()
         .with(tracing_opentelemetry::layer().with_tracer(tracer))
         .with(
