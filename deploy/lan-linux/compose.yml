@@ -6,6 +6,9 @@
 # Config and env paths are unchanged from the fleet era — zero migration.
 # Update path (watchtower retired 2026-12-05): after a new image is pushed
 # to ghcr, run on the host: docker compose pull && docker compose up -d.
+# The env_file carries the OTEL_* set plus RUST_LOG=debug — telemetry is
+# a Docker-service-only face here (local modes stay telemetry-off unless
+# the operator opts in at machine level).
 services:
   pve-mcp:
     container_name: pve-mcp

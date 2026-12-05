@@ -23,7 +23,8 @@ services:
     # Optional fleet telemetry (shared OpenObserve): env-gated, off when
     # the endpoint var is absent. Point OTEL_EXPORTER_OTLP_ENDPOINT at the
     # per-service org (…:5080/api/pve_mcp) via an env_file holding
-    # OTEL_EXPORTER_OTLP_ENDPOINT / _HEADERS / OTEL_SERVICE_NAME=pve-mcp.
+    # OTEL_EXPORTER_OTLP_ENDPOINT / _HEADERS / OTEL_SERVICE_NAME=pve-mcp;
+    # add RUST_LOG=debug for the full span/log face (default info).
     healthcheck:
       test: ["CMD", "/usr/local/bin/pve-mcp", "http-probe"]
       interval: 30s

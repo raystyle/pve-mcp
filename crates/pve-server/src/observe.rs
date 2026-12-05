@@ -149,10 +149,11 @@ fn install_fallback_subscriber() {
 /// Registry with the OTLP layers plus the stderr fmt layer. `try_init`:
 /// a second global subscriber is a wiring bug, not a crash.
 ///
-/// Default filter is `info`, not `warn`: the request span
-/// `pve_mcp_admin_request` is info-level, and telemetry being ON means
-/// those spans are wanted — a warn default would silently drop them and
-/// leave the traces face empty. `RUST_LOG` still overrides.
+/// Default filter is `info`: the request span `pve_mcp_admin_request`
+/// is info-level, and telemetry being ON means those spans are wanted —
+/// a warn default would silently drop them and leave the traces face
+/// empty. `RUST_LOG` still overrides (the Docker deployment sets
+/// `debug` to ship the full span/log face).
 fn install_registry(
     tracer: opentelemetry_sdk::trace::Tracer,
     logger_provider: &SdkLoggerProvider,
