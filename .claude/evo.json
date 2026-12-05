@@ -1,5 +1,14 @@
 {
   "$comment": "evo 工具配置(harness-call,2026-12-03 clean 第二役迁移):edges 从 tools/system-graph.mjs 平移;relations 对照 harness-plugins 仓形。",
+  "flows": {
+    "gov": {
+      "inventory": [],
+      "baseline": ["inventory"],
+      "wire": ["baseline"],
+      "parity": ["wire"],
+      "ablate": ["parity"]
+    }
+  },
   "edges": [
     {
       "src": "REVIEW.md",
