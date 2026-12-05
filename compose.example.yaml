@@ -11,16 +11,8 @@ services:
     # build: .
     container_name: pve-mcp
     restart: unless-stopped
-    # Scoped watchtower auto-follow: on the Docker host run
-    #   docker run -d --name watchtower-pve-mcp --restart unless-stopped \
-    #     -v /var/run/docker.sock:/var/run/docker.sock \
-    #     containrrr/watchtower:latest --api-version 1.44 \
-    #     --interval 3600 --cleanup --label-enable pve-mcp
-    # (--api-version 1.44: Docker 29 rejects watchtower's default 1.25
-    # client; --label-enable keeps other stacks untouched; the label below
-    # opts THIS container in). Live-verified: tag -> GHCR -> auto-recreate.
-    labels:
-      - com.centurylinklabs.watchtower.enable=true
+    # Update path (watchtower retired): after a new image is pushed to
+    # ghcr, run on the host: docker compose pull && docker compose up -d.
     ports:
       - "8766:8766"
     volumes:

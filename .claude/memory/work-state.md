@@ -4,7 +4,7 @@ description: pve-mcp 当前工作状态快照（阶段、已完成、下一步�
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-05T11:34:58.098Z
+  modified: 2026-12-05T11:43:43.363Z
   originSessionId: 65518c10-7e85-47b1-b99c-441d430c1bbf
 ---
 
@@ -32,8 +32,10 @@ metadata:
 - 遗留：traces/logs 面当前无数据（同 vuln-db 形态：无 RUST_LOG 时 span/日志不落）
 - 代码：88 测试全绿；17 工具/16 动词三面同源；
   遥测 span/counter 挂 handle_admin 汇点
-- 下一步候选：RUST_LOG 打开 span 面落库验证；watchtower semver 自跟随实测
-  （0.2 → 0.2.7）
+- 下一步候选：RUST_LOG 打开 span 面落库验证
+- **watchtower 已退役**（2026-12-05 用户裁定删除）：发版道变为宿主手动
+  `docker compose pull && up -d`；enable 标签已从 deploy compose 与
+  compose.example.yaml 清除（部署位已同步重建，healthy）
 - Windows 本地模式遥测边界：daemon 经 WMI 拉起不继承会话 env，OTEL 变量须机器级
   （刻意不 echo 命令行——HEADERS 带凭据）
 

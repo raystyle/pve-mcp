@@ -5,7 +5,7 @@ metadata:
   node_type: memory
   type: project
   originSessionId: 65518c10-7e85-47b1-b99c-441d430c1bbf
-  modified: 2026-12-05T11:33:42.158Z
+  modified: 2026-12-05T11:43:48.110Z
 ---
 
 # fleet 标准与拆栈现状（2026-12-05 更新）
@@ -16,7 +16,8 @@ metadata:
 - pve-mcp 部署形态：仓内 `deploy/lan-linux/compose.yml` 为源，部署位
   ~/srv/pve-mcp/docker-compose.yml；config（~/srv/pve-mcp/config/）与 .env
   路径沿用舰队时代，零迁移
-- watchtower 本尊归 ccoe（t79 侧）接管；本仓容器保留 enable label 即可
+- **watchtower 已退役**（2026-12-05 用户裁定删除）：容器更新全走手动
+  `docker compose pull && up -d`；enable 标签已清（仓内 + 部署位同步）
 - 历史标准（舰队时代拍板，拆栈后仍有效的形态约定）：
   - 密钥分离：`~/srv/<name>/.env`（600）+ config 只读挂载
   - pve-mcp 无持久状态：不适用 /opt/<name>/data + /data bind mount 标准

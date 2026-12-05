@@ -4,14 +4,13 @@
 # container_name pve-mcp + port 8766 must not collide).
 # Deploy position: ~/srv/pve-mcp/docker-compose.yml (this file, verbatim).
 # Config and env paths are unchanged from the fleet era — zero migration.
+# Update path (watchtower retired 2026-12-05): after a new image is pushed
+# to ghcr, run on the host: docker compose pull && docker compose up -d.
 services:
   pve-mcp:
     container_name: pve-mcp
     image: ghcr.io/raystyle/pve-mcp:0.2
     restart: unless-stopped
-    labels:
-      # watchtower-mcp-fleet watches by label across compose projects.
-      - com.centurylinklabs.watchtower.enable=true
     ports:
       - "8766:8766"
     volumes:
