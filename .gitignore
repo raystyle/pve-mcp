@@ -16,6 +16,9 @@ Cargo.lock.bak
 # 本地配置
 .claude/settings.local.json
 
+# harness 插件运行态缓存（statusline/hook/version，会话级临时物）
+.claude/state/
+
 # 项目级 MCP 注册（指向本机构建产物，各人各配）
 .mcp.json
 .claude/sessions/prompt-extract.txt

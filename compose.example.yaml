@@ -21,8 +21,8 @@ services:
       # Fleet mount standard: config at /config (ro), state at /data.
       - ./pve-mcp-container.toml:/config/pve-mcp.toml:ro
     # Optional fleet telemetry (shared OpenObserve): env-gated, off when
-    # the endpoint var is absent. Point at the LAN mymcp fleet standard
-    # (see that repo's docs/openobserve.md) — e.g. via an env_file holding
+    # the endpoint var is absent. Point OTEL_EXPORTER_OTLP_ENDPOINT at the
+    # per-service org (…:5080/api/pve_mcp) via an env_file holding
     # OTEL_EXPORTER_OTLP_ENDPOINT / _HEADERS / OTEL_SERVICE_NAME=pve-mcp.
     healthcheck:
       test: ["CMD", "/usr/local/bin/pve-mcp", "http-probe"]
