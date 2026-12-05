@@ -28,6 +28,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **ADR 只记用户决定**：每条 ADR 必须经用户确认后写入 `.ad_records/`；Claude 只起草，不擅自落笔。参考资料不记为需求。
 - **新需求先搜先例**：先查本地 `D:/repos/know-mcp`（架构先例）与 `pve-harness` rust 分支（功能先例）→ gh-mcp 搜同类实现 → 再设计；流程见 `/precedent`。
 - **不直打生产集群做开发测试**：对真实 PVE 的测试只做只读冒烟；写操作测试须用户明示批准或指向专用测试节点。
+- **lan-pve 双用户分界**：root = 运维面（docker/systemd/pvecm/pct）；ray = 运行面（claude/fnm/node）。经 SSH 以 root 派 ray 侧命令必须用 login 语义——`sudo -iu ray bash -lc "…"`（或等价 `runuser -l ray -c`）；裸 `runuser`/`sudo -u` 继承 root env，fnm/nvm 的 PATH 串台（root env 泄入致命令解析错位）。
 - **语言约定**：文档中文；代码标识符、注释、commit message 英文。
 - **资产自包含**：CLAUDE.md / rules / skills / REVIEW.md 不写来源署名、ADR 编号、历史轨迹——面向无上下文的读者，直接可执行。
 
