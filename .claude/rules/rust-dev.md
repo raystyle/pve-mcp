@@ -9,11 +9,17 @@ paths:
 - "justfile"
 - "clippy.toml"
 - "pve-mcp.toml.example"
-- "scripts/**"
+- "tools/verb-map.json"
 
 ---
 
 # Rust 开发规则（pve-mcp）
+
+## 工具/动词映射（三面同源）
+
+- `tools/verb-map.json` 是 MCP 工具 ↔ CLI 动词映射唯一正本；
+  增删工具时三面同步改：mcp.rs 工具、main.rs 动词、verb-map.json
+  （lint 对拍管漂移；漏改 = 工具面缺动词）
 
 ## 架构基线（know-mcp 形态，勿偏离）
 

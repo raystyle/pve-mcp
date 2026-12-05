@@ -21,19 +21,19 @@ test-doc:
 # Dev-system consistency lint (asset graph: docs↔facts, ADR index, hooks,
 # skills, terminology, credential red line). Node layer — checks clippy
 # cannot express. Precedent: oxc tsrs source.mjs (Node lints alongside
-# clippy), harness-call evo lint (relations 全家,吸收原 system-lint)。
+# clippy), harness-call lint (relations 全家,吸收原 system-lint)。
 system-lint:
-    harness-call evo lint
+    harness-call lint
 
 # Dev-system dependency graph health (fact source -> derived doc sync).
 # STALE edges are loop debt: sync the derived side or adjudicate with ignore.
 # deps mode: just graph deps <path-fragment> shows reverse deps.
 graph:
-    harness-call evo graph
+    harness-call graph
 
 # Reverse deps: which faces must be re-checked after touching a path.
 graph-deps target:
-    harness-call evo graph deps {{target}}
+    harness-call graph deps {{target}}
 
 # The full check gate
 ci: fmt lint test test-doc system-lint graph

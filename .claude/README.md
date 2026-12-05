@@ -17,15 +17,15 @@
 | 资产                | 职责                                                            | 写入者 | 本仓内容                                              |
 | ------------------- | ---------------------------------------------------------------- | ------ | ----------------------------------------------------- |
 | **`settings.json`** | 权限 allowlist + plansDirectory + 危险命令防线（`permissions.deny`，原生机制零 hook） | 人     | cargo/just/git 常规操作 allowlist + deny 列表    |
-| **`evo.json`**      | 体系规则声明面：graph 边表（事实源 → 派生物）+ lint relations + flow 模板，`harness-call evo lint/graph` 消费 | 人     | 9 边 / 13 relations / gov flow                      |
+| **`evo.json`**      | 体系规则声明面：graph 边表（事实源 → 派生物）+ lint relations + flow 模板，`harness-call lint/graph` 消费 | 人     | 9 边 / 13 relations / gov flow                      |
 | **`agents/reviewer.md`** | 独立审查代理定义（新上下文、代码+安全一体）                 | 人     | 审查流程 + PVE 证据分级                               |
 
 确定性强制已全数归插件/原生机制，本仓不再养本地 hook 脚本：
 
 - 危险命令拦截 = `settings.json` `permissions.deny`（Claude Code 原生）
 - 会话归档 = harness-plugins config 插件 SessionEnd hook；补漏 `harness-call hook session-archive`
-- 体系检查门 = `harness-call evo lint`（relations 全家：术语表、md 链接、ADR 结构、skills 形态、凭据红线等 13 类）；CI 子集 `node tools/evo-graph-check.mjs`（无 harness-call 环境跑结构+边存在性）
-- 依赖图健康 = `harness-call evo graph`（STALE 归零验收；反向依赖 `harness-call evo graph deps <路径>`）
+- 体系检查门 = `harness-call lint`（relations 全家：术语表、md 链接、ADR 结构、skills 形态、凭据红线等 13 类）；CI 子集 `node tools/evo-graph-check.mjs`（无 harness-call 环境跑结构+边存在性）
+- 依赖图健康 = `harness-call graph`（STALE 归零验收；反向依赖 `harness-call graph deps <路径>`）
 
 ## 会话反哺闭环（loop × graph）
 
@@ -35,4 +35,4 @@
 2. **决策闭环**：方向性决定落 `.ad_records/`（ADR），`/adr` 流程驱动
 3. **分析**：用 `/self-reflection`（三源：transcript + git 轨迹 + 先例对照）提炼修正模式；`harness-call evo trace <id>.jsonl` 出逐文件修改轨迹画像（config 插件）
 4. **晋级**：按 Miss→Rule 流程沉淀——出现 ≥2 次的模式进 rules/skill/lint；单次重大决定进 ADR；先例与证据进 `.research/`
-5. **graph 验收**：`harness-call evo graph`——STALE 边 = 派生物滞后，逐条同步或裁定忽略；反向依赖查 `deps` 模式
+5. **graph 验收**：`harness-call graph`——STALE 边 = 派生物滞后，逐条同步或裁定忽略；反向依赖查 `deps` 模式

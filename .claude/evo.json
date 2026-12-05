@@ -7,6 +7,13 @@
       "wire": ["baseline"],
       "parity": ["wire"],
       "ablate": ["parity"]
+    },
+    "spec": {
+      "verify-last": [],
+      "inventory": ["verify-last"],
+      "gaplist": ["inventory"],
+      "draft": ["gaplist"],
+      "verify": ["draft"]
     }
   },
   "edges": [
@@ -96,29 +103,34 @@
         ],
         "rules": [
           {
-            "pattern": "门禁|闸门",
+            "pattern": "门禁",
             "term": "检查门",
-            "exception": ""
+            "exception": "、闸门"
+          },
+          {
+            "pattern": "闸门",
+            "term": "检查门",
+            "exception": "门禁、"
           },
           {
             "pattern": "确认门",
             "term": "护栏",
-            "exception": ""
+            "exception": "--confirm|、拦截"
           },
           {
             "pattern": "单例锁",
             "term": "单实例互斥",
-            "exception": ""
+            "exception": "daemon.lock|端口文件"
           },
           {
             "pattern": "虚机",
             "term": "虚拟机",
-            "exception": ""
+            "exception": "vmid|（口语）"
           },
           {
             "pattern": "危险操作",
             "term": "破坏性操作",
-            "exception": ""
+            "exception": "工具|destroy"
           }
         ]
       },
