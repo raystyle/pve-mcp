@@ -18,6 +18,7 @@ Cargo.lock.bak
 
 # harness 插件运行态缓存（statusline/hook/version，会话级临时物）
 .claude/state/
+.claude/flows.db
 
 # 项目级 MCP 注册（指向本机构建产物，各人各配）
 .mcp.json
