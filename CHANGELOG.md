@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+## [0.2.7] — 2026-12-05
+
+### Fixed
+
+- **遥测 span 落库**：遥测开启时 OTLP filter 默认 `warn` 吃掉 info 级 `pve_mcp_admin_request`/`pve_mcp_tool_call` span（traces 面空数据的根因）——开启路径默认改 `info`（`RUST_LOG` 仍可覆盖），关闭路径保持 `warn`。三信号（trace/metrics/logs）现网全绿实收
+
+### 部署运维
+
+- **remote 容器拆栈自管**：ohmymcp 舰队 compose 退役，lan-linux 实例归本仓 compose（源 `deploy/lan-linux/compose.yml`，部署位 `~/srv/pve-mcp/`，config/.env 零迁移；cutover 判例同 openobserve）
+- **遥测 org 独立分库**：OTLP endpoint `default` org → `pve_mcp` org（服务各自独立 org 裁定；`OTEL_RESOURCE_ATTRIBUTES` 加 `project=pve-mcp`）
+- **watchtower 退役**：容器更新改宿主手动 `docker compose pull && up -d`；enable 标签从 compose 面清除
+
 ## [0.2.6] — 2026-12-02
 
 ### Added
