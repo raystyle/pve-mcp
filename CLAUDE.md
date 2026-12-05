@@ -40,7 +40,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 当前状态
 
-- **v0.2.6 已发布**（fleet 对齐批：OpenObserve 遥测 + 发布线测试门/semver 标签 + 挂载标准 `/config`）；发布线自动化：tag → 测试门 → GHCR semver 标签（`0.2.x`/`0.2`/`0`/`latest`）→ 宿主手动 `docker compose pull && up -d`（watchtower 已退役）；镜像暂 amd64-only
+- **v0.2.7 已发布上线**（遥测 span 修复 + 拆栈自管 + org pve_mcp；发布线自动化：tag → 测试门 → GHCR semver 标签（`0.2.x`/`0.2`/`0`/`latest`）→ 宿主手动 `docker compose pull && up -d`（watchtower 已退役））；镜像暂 amd64-only
 - 代码进度：17 工具全交付，CLI 16 动词真 1:1（verb-map 三面同源 + lint 对拍）；真实集群验收通过（PVE 9.2.21）；88 测试 + mock-PVE TLS 集成套件；fleet 遥测（OpenObserve OTLP，env 门控：不设 `OTEL_EXPORTER_OTLP_ENDPOINT` 零开销；MetricExporter 必须 reqwest-blocking-client——PeriodicReader 线程无 reactor，vuln-db-server 45743b9 实测坑）
 - 双模式运行中：本机三仓接远程（lan-linux 容器；远程容器已从 ohmymcp 舰队拆栈归本仓自管——compose 源 `deploy/lan-linux/compose.yml`，部署位 `~/srv/pve-mcp/`，遥测落 OpenObserve `pve_mcp` org）；本地模式由 `pve-mcp install`/`update` 承载（release 工件自更新）；mcp2cli 第三消费形态复验通过
 - 开发体系：四资产 + 独立审查 + ADR + harness-call evo lint/graph（harness-plugins config 插件：13 类 relations 全覆盖原 system-lint 十查 + graph 边表 `.claude/evo.json`）;危险命令防线下放 settings.json permissions.deny。检查门 `just ci` = fmt → clippy → nextest + doc tests + evo lint + evo graph
