@@ -178,7 +178,7 @@ Host 端（Claude Code 项目级）：
 - **logs**：tracing 事件经 OTLP 落库（`RUST_LOG` 控制级别）
 
 ```bash
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://<lan-linux>:5080/api/default"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://<lan-linux>:5080/api/pve_mcp"
 export OTEL_EXPORTER_OTLP_HEADERS="Authorization=Basic <token>"   # 空格写成 %20
 export OTEL_SERVICE_NAME="pve-mcp"
 ```

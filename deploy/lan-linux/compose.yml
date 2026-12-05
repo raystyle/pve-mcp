@@ -1,0 +1,23 @@
+# pve-mcp remote mode on the LAN Docker host (lan-linux).
+# Taken over from the ohmymcp fleet compose 2026-12-05 (same cutover
+# precedent as openobserve: stop+rm on the fleet side first, then up here;
+# container_name pve-mcp + port 8766 must not collide).
+# Deploy position: ~/srv/pve-mcp/docker-compose.yml (this file, verbatim).
+# Config and env paths are unchanged from the fleet era — zero migration.
+services:
+  pve-mcp:
+    container_name: pve-mcp
+    image: ghcr.io/raystyle/pve-mcp:0.2
+    restart: unless-stopped
+    labels:
+      # watchtower-mcp-fleet watches by label across compose projects.
+      - com.centurylinklabs.watchtower.enable=true
+    ports:
+      - "8766:8766"
+    volumes:
+      # pve-mcp keeps NO persistent state (lock/port files are per-process);
+      # the only mount is its config file — it carries secrets (cluster
+      # token, bearer gate), so it stays in the ~/srv secrets domain.
+      - /home/ray/srv/pve-mcp/config/pve-mcp.toml:/config/pve-mcp.toml:ro
+    env_file:
+      - /home/ray/srv/pve-mcp/.env
