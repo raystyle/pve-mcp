@@ -175,7 +175,7 @@ Host 端（Claude Code 项目级）：
 
 - **trace**：每个工具调用一条 span（daemon 汇点 `pve_mcp_admin_request` 带 method 字段；桥侧 `pve_mcp_tool_call`）
 - **metrics**：`pve_mcp_admin_requests` / `pve_mcp_admin_errors` 计数器（按 method 打标签）
-- **logs**：tracing 事件经 OTLP 落库（`RUST_LOG` 控制级别）
+- **logs**：tracing 事件经 OTLP 落库（默认 `info`；`RUST_LOG` 可覆盖）
 
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT="http://<lan-linux>:5080/api/pve_mcp"
