@@ -4,7 +4,7 @@ description: pve-mcp 当前工作状态快照（阶段、已完成、下一步�
 metadata:
   node_type: memory
   type: project
-  modified: 2026-12-05T12:29:57.651Z
+  modified: 2026-12-06T00:56:14.755Z
   originSessionId: 65518c10-7e85-47b1-b99c-441d430c1bbf
 ---
 
@@ -49,10 +49,10 @@ metadata:
 - 代码：88 测试全绿；17 工具/16 动词三面同源；
   遥测 span/counter 挂 handle_admin 汇点
 - CI 修复（2026-12-05）：5734994 消融 system-lint 后 ci.yml 仍引用已删的
-  `tools/system-lint.mjs`，main CI 连红两笔未被发现——换成
-  `tools/evo-graph-check.mjs`（纯 node 的 evo graph CI 子集：结构 + 边端点
-  存在性），修复提交 3230b78 CI 全绿。教训：消融本地工具时 workflow
-  引用要同步 grep
+  `tools/system-lint.mjs`，main CI 连红两笔未被发现——后以
+  `tools/evo-graph-check.mjs` 过渡修复（3230b78）。**2026-12-06 用户裁定
+  退役该脚本**（CI 不再跑体系面，本机 `just ci` 为准），CI job 与
+  引用同步清除。教训：消融本地工具时 workflow 引用要同步 grep
 - watchtower 已退役（2026-12-05 用户裁定删除）：发版道为宿主手动
   `docker compose pull && up -d`（v0.2.7 升级即走此道实measured）；
   enable 标签已从 compose 面清除

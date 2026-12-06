@@ -24,7 +24,7 @@
 
 - 危险命令拦截 = `settings.json` `permissions.deny`（Claude Code 原生）
 - 会话归档 = harness-plugins config 插件 SessionEnd hook；补漏 `harness-call hook session-archive`
-- 体系检查门 = `harness-call lint`（relations 全家：术语表、md 链接、ADR 结构、skills 形态、凭据红线等 13 类）；CI 子集 `node tools/evo-graph-check.mjs`（无 harness-call 环境跑结构+边存在性）
+- 体系检查门 = `harness-call lint`（relations 全家：术语表、md 链接、ADR 结构、skills 形态、凭据红线等 13 类）；CI 环境无 harness-call，体系面以本机 `just ci` 为准
 - 依赖图健康 = `harness-call graph`（STALE 归零验收；反向依赖 `harness-call graph deps <路径>`）
 
 ## 会话反哺闭环（loop × graph）

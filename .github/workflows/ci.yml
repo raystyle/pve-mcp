@@ -58,21 +58,6 @@ jobs:
       - name: Doc tests
         run: cargo test --doc --workspace
 
-  system-lint:
-    name: evo graph (asset edges)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
-      # harness-call evo graph is local-only; this node script is the CI
-      # subset (structure + edge endpoint existence).
-      - name: Asset-graph consistency
-        run: node tools/evo-graph-check.mjs
-
   # Dockerfile smoke build (gh-mcp ci precedent): catches multi-stage
   # regressions before the release pipeline is the first to find them.
   docker:
