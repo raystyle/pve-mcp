@@ -33,6 +33,6 @@
 
 1. **归档**：SessionEnd hook 镜像 transcript 到 `.claude/sessions/`（`PVE_MCP_SESSION_ARCHIVE=0` 可关）；进行中/漏归档会话用 `harness-call hook session-archive` 增量补（config 插件）
 2. **决策闭环**：方向性决定落 `.ad_records/`（ADR），`/adr` 流程驱动
-3. **分析**：用 `/self-reflection`（三源：transcript + git 轨迹 + 先例对照）提炼修正模式；`harness-call evo trace <id>.jsonl` 出逐文件修改轨迹画像（config 插件）
+3. **分析**：用 `/self-reflection`（三源：transcript + git 轨迹 + 先例对照）提炼修正模式；`harness-call trace <id>.jsonl` 出逐文件修改轨迹画像（config 插件）
 4. **晋级**：按 Miss→Rule 流程沉淀——出现 ≥2 次的模式进 rules/skill/lint；单次重大决定进 ADR；先例与证据进 `.research/`
 5. **graph 验收**：`harness-call graph`——STALE 边 = 派生物滞后，逐条同步或裁定忽略；反向依赖查 `deps` 模式

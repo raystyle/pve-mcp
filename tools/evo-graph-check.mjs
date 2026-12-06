@@ -1,4 +1,4 @@
-// CI-compatible subset of the evo graph gate (harness-call evo graph is
+// CI-compatible subset of the evo graph gate (harness-call graph is
 // local-only; this runs in CI with plain node). Validates .claude/evo.json
 // structure and that every edge endpoint that names a repo path exists.
 // Exit 1 on any violation.
